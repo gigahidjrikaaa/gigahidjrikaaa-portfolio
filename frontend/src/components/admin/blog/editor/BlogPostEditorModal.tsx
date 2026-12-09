@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { FieldErrors } from "react-hook-form";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm, useFormContext } from "react-hook-form";
@@ -20,6 +21,7 @@ import {
 import {
   blogPostSchema,
   emptyFormValues,
+  formFieldNames,
   formValuesFromPost,
   pickFormValues,
   sameFormValues,
@@ -33,6 +35,7 @@ import {
   MIN_PREVIEW_PANE_WIDTH,
   resetEditorStore,
   useEditorStore,
+  type EditorFieldId,
 } from "./editorStore";
 import { resetMetricsStore, syncMetricsFromPost, useMetricsStore } from "./metricsStore";
 import { usePostMetrics } from "./usePostMetrics";
@@ -49,6 +52,24 @@ import SeoSection from "./sections/SeoSection";
 import PreviewPane from "./preview/PreviewPane";
 
 const IDLE_AUTOSAVE: AutosaveSnapshot = { state: "idle", savedAt: null, message: null };
+
+/** Human names for the fields, for the "these need attention" message. */
+const fieldLabels: Record<string, string> = {
+  title: "Title",
+  slug: "Slug",
+  excerpt: "Excerpt",
+  content: "Body",
+  category: "Category",
+  tags: "Tags",
+  cover_image_url: "Cover image",
+  og_image_url: "Share image",
+  seo_title: "SEO title",
+  seo_description: "SEO description",
+  seo_keywords: "SEO keywords",
+  status: "Status",
+  external_url: "Original URL",
+  external_source: "Source",
+};
 
 const statusOf = (value?: string | null): BlogPostStatus | null =>
   value === "draft" || value === "published" || value === "coming_soon" ? value : null;
@@ -215,8 +236,25 @@ const BlogPostEditorModal = ({ post, importedData, onSave, onClose }: BlogPostEd
   const setPreviewPaneWidth = useEditorStore((state) => state.setPreviewPaneWidth);
   const jumpField = useEditorStore((state) => state.jumpField);
   const jumpNonce = useEditorStore((state) => state.jumpNonce);
+  const jumpToField = useEditorStore((state) => state.jumpToField);
   const pendingUploads = useEditorStore((state) => state.pendingUploads);
   const saving = form.formState.isSubmitting;
+
+  /**
+   * A failed save: name every field that still blocks it and bring the first
+   * one into view. The fields themselves show their messages and turn red.
+   */
+  const onInvalid = (failed: FieldErrors<BlogPostFormValues>) => {
+    const blocked = formFieldNames.filter((name) => failed[name]);
+    if (blocked.length === 0) return;
+    const labels = blocked.map((name) => fieldLabels[name] ?? name);
+    toast({
+      title: blocked.length === 1 ? `${labels[0]} needs attention` : `${blocked.length} fields need attention`,
+      description: labels.join(", "),
+      variant: "error",
+    });
+    jumpToField(blocked[0] as EditorFieldId);
+  };
 
   // A saved post may still carry changes from an earlier session in this browser.
   useEffect(() => {
@@ -339,7 +377,7 @@ const BlogPostEditorModal = ({ post, importedData, onSave, onClose }: BlogPostEd
   };
 
   const submitRef = useRef<() => void>(() => undefined);
-  submitRef.current = () => void handleSubmit(onValid)();
+  submitRef.current = () => void handleSubmit(onValid, onInvalid)();
   const save = useCallback(() => submitRef.current(), []);
 
   // Ctrl/Cmd+S saves. Ctrl/Cmd+Shift+P toggles the preview.

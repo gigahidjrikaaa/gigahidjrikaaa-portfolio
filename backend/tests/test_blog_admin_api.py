@@ -182,6 +182,13 @@ class BlogAdminApiTests(unittest.TestCase):
                 )
                 self.assertEqual(response.status_code, 422)
 
+    def test_create_requires_a_title_and_a_slug(self) -> None:
+        # The editor requires both; the API must refuse them too, not just the UI.
+        for payload in ({"slug": "missing-title"}, {"title": "Missing slug"}, {}):
+            with self.subTest(payload=payload):
+                response = self.client.post("/api/v1/admin/blog", json=payload)
+                self.assertEqual(response.status_code, 422)
+
     def test_saved_content_keeps_its_paragraphs(self) -> None:
         post = self.create_post(content="<p>First.</p><p>Second.</p>")
         self.assertEqual(post["content"], "<p>First.</p><p>Second.</p>")

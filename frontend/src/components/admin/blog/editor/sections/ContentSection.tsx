@@ -26,6 +26,9 @@ const ContentSection = ({ loadedContent, savedPost }: ContentSectionProps) => {
   const { register, watch, getValues, formState } = useFormContext<BlogPostFormValues>();
   const errors = formState.errors;
   const isExternal = Boolean(useWatch({ name: "is_external" }));
+  const status = useWatch({ name: "status" }) || "draft";
+  // Only publishing needs a body; drafts and coming-soon cards may stay empty.
+  const bodyRequired = status === "published" && !isExternal;
   const slug = useWatch({ name: "slug" }) || "";
   const [unsupportedTags, setUnsupportedTags] = useState<string[]>([]);
 
@@ -108,6 +111,8 @@ const ContentSection = ({ loadedContent, savedPost }: ContentSectionProps) => {
           <FieldShell
             fieldId="content"
             label="Body"
+            required={bodyRequired}
+            publishing={bodyRequired}
             hint="Headings, short paragraphs and lists read best. Formatting that survives saving: bold, italic, underline, strike, code, code blocks, lists, quotes, links, images and YouTube embeds."
             error={errors.content?.message}
           >
