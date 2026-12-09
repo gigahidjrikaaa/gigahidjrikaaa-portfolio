@@ -18,7 +18,7 @@ const copy = {
   loading: "Loading testimonials...",
   empty: "No testimonials yet — be the first.",
   ctaText: "Worked with me?",
-  ctaLink: "Leave a testimonial",
+  ctaLink: "Vouch for Giga",
 };
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────
