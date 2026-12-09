@@ -217,6 +217,8 @@ class BlogPost(Base):
     seo_description = Column(Text, nullable=True)
     seo_keywords = Column(String, nullable=True)
     reading_time_minutes = Column(Integer, nullable=True)
+    # True when the admin set the reading time by hand: it is then never recomputed from content.
+    reading_time_overridden = Column(Boolean, default=False, nullable=False)
     view_count = Column(Integer, default=0)
     like_count = Column(Integer, default=0)
     is_featured = Column(Boolean, default=False)

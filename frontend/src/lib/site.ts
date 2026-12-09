@@ -11,3 +11,7 @@ export const SITE_URL = (
 export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL || "https://portfolio-giga.onrender.com/api/v1"
 ).replace(/\/+$/, "");
+
+/** Share image for pages that have none of their own, unless the admin SEO settings set one. */
+export const OG_FALLBACK_IMAGE =
+  "https://images.unsplash.com/photo-1517694712202-14dd9538a97?w=1200&h=630&fit=crop";

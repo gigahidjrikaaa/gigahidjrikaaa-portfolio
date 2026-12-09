@@ -330,9 +330,11 @@ class BlogPostBase(BaseModel):
     seo_title: Optional[str] = None
     seo_description: Optional[str] = None
     seo_keywords: Optional[str] = None
-    reading_time_minutes: Optional[int] = None
-    view_count: Optional[int] = None
-    like_count: Optional[int] = None
+    reading_time_minutes: Optional[int] = Field(None, ge=1)
+    # True only when the admin set the reading time by hand; the server then stops recomputing it.
+    reading_time_overridden: Optional[bool] = False
+    view_count: Optional[int] = Field(None, ge=0)
+    like_count: Optional[int] = Field(None, ge=0)
     is_featured: Optional[bool] = False
     status: str = "draft"
     scheduled_at: Optional[str] = None
@@ -357,9 +359,10 @@ class BlogPostUpdate(BaseModel):
     seo_title: Optional[str] = None
     seo_description: Optional[str] = None
     seo_keywords: Optional[str] = None
-    reading_time_minutes: Optional[int] = None
-    view_count: Optional[int] = None
-    like_count: Optional[int] = None
+    reading_time_minutes: Optional[int] = Field(None, ge=1)
+    reading_time_overridden: Optional[bool] = None
+    view_count: Optional[int] = Field(None, ge=0)
+    like_count: Optional[int] = Field(None, ge=0)
     is_featured: Optional[bool] = None
     status: Optional[str] = None
     is_external: Optional[bool] = None
@@ -371,6 +374,20 @@ class BlogPostResponse(BlogPostBase):
     id: int
     published_at: Optional[datetime] = None
     created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class BlogPostMetricsResponse(BaseModel):
+    """Lightweight counters for the editor's live metrics panel."""
+
+    id: int
+    reading_time_minutes: Optional[int] = None
+    reading_time_overridden: bool = False
+    view_count: int = 0
+    like_count: int = 0
     updated_at: datetime
 
     class Config:

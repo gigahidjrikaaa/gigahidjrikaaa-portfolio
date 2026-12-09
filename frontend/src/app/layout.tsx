@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import AppProviders from "./providers";
 import { apiService } from "@/services/api";
-import { SITE_URL } from "@/lib/site";
+import { OG_FALLBACK_IMAGE, SITE_URL } from "@/lib/site";
 
 const headingFont = Sora({
   subsets: ["latin"],
@@ -20,8 +20,6 @@ const bodyFont = Instrument_Sans({
 });
 
 const siteUrl = SITE_URL;
-
-const OG_FALLBACK_IMAGE = "https://images.unsplash.com/photo-1517694712202-14dd9538a97?w=1200&h=630&fit=crop";
 
 async function getSeoSettings() {
   try {

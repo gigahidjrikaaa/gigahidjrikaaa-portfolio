@@ -49,7 +49,7 @@ from ..schemas import (
     AwardCreate, AwardResponse, AwardUpdate,
     CertificateCreate, CertificateResponse, CertificateUpdate,
     ServiceCreate, ServiceResponse, ServiceUpdate,
-    BlogPostCreate, BlogPostResponse, BlogPostUpdate,
+    BlogPostCreate, BlogPostResponse, BlogPostUpdate, BlogPostMetricsResponse,
     )
 from ..utils import sanitize_text, sanitize_html
 from ..services.cloudinary_service import upload_image, delete_image
@@ -718,6 +718,36 @@ def _calculate_reading_time(content: str | None) -> int | None:
     return max(1, math.ceil(len(words) / 200))
 
 
+def _resolve_reading_time(content: str | None, minutes: int | None, overridden: bool) -> int | None:
+    """A manual reading time wins; otherwise derive it from the body."""
+    return minutes if overridden and minutes is not None else _calculate_reading_time(content)
+
+
+def _apply_reading_time(post: BlogPost, update_data: dict[str, Any]) -> None:
+    """Recompute the reading time unless the admin has pinned it by hand.
+
+    The flag is only ever changed by an explicit ``reading_time_overridden`` in
+    the request, so a client that merely echoes a stored value cannot freeze
+    the automatic calculation.
+    """
+    flag_sent = "reading_time_overridden" in update_data
+    value = update_data.get("reading_time_minutes")
+    has_value = value is not None or post.reading_time_minutes is not None
+
+    if flag_sent:
+        overridden = bool(update_data["reading_time_overridden"]) and has_value
+    else:
+        overridden = bool(post.reading_time_overridden)
+
+    if overridden:
+        if value is not None:
+            setattr(post, "reading_time_minutes", value)
+    elif flag_sent or "content" in update_data:
+        setattr(post, "reading_time_minutes", _calculate_reading_time(cast(str | None, post.content)))
+
+    setattr(post, "reading_time_overridden", overridden)
+
+
 def _sanitize_blog_content(content: str | None) -> str | None:
     """Sanitize blog content allowing HTML with YouTube iframe support."""
     if not content:
@@ -734,8 +764,9 @@ async def create_blog_post(
     payload_data = payload.model_dump()
     payload_data["content"] = _sanitize_blog_content(payload_data.get("content"))
     post = BlogPost(**payload_data)
-    reading_time = _calculate_reading_time(cast(str | None, post.content))
-    setattr(post, "reading_time_minutes", reading_time)
+    overridden = bool(payload.reading_time_overridden) and payload.reading_time_minutes is not None
+    setattr(post, "reading_time_minutes", _resolve_reading_time(cast(str | None, post.content), payload.reading_time_minutes, overridden))
+    setattr(post, "reading_time_overridden", overridden)
     _apply_blog_status(post)
     db.add(post)
     try:
@@ -792,6 +823,26 @@ async def get_blog_post_admin(
     return post
 
 
+@router.get("/blog/{post_id}/metrics", response_model=BlogPostMetricsResponse)
+async def get_blog_post_metrics(
+    post_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_admin_user),
+):
+    """Counters only: cheap enough for the editor to poll while it is open."""
+    post = db.query(BlogPost).filter(BlogPost.id == post_id).first()
+    if not post:
+        raise HTTPException(status_code=404, detail="Blog post not found")
+    return BlogPostMetricsResponse(
+        id=post.id,
+        reading_time_minutes=post.reading_time_minutes,
+        reading_time_overridden=bool(post.reading_time_overridden),
+        view_count=post.view_count or 0,
+        like_count=post.like_count or 0,
+        updated_at=post.updated_at,
+    )
+
+
 @router.put("/blog/{post_id}", response_model=BlogPostResponse)
 async def update_blog_post(
     post_id: int,
@@ -810,9 +861,7 @@ async def update_blog_post(
     for field, value in update_data.items():
         setattr(post, field, value)
 
-    if "content" in update_data:
-        reading_time = _calculate_reading_time(cast(str | None, post.content))
-        setattr(post, "reading_time_minutes", reading_time)
+    _apply_reading_time(post, update_data)
 
     _apply_blog_status(post)
     db.commit()

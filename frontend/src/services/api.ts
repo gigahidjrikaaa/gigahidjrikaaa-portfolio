@@ -235,6 +235,8 @@ export interface BlogPostBase {
   seo_description?: string;
   seo_keywords?: string;
   reading_time_minutes?: number;
+  /** True when the admin pinned the reading time by hand; the server then never recomputes it. */
+  reading_time_overridden?: boolean;
   view_count?: number;
   like_count?: number;
   is_featured?: boolean;
@@ -246,10 +248,29 @@ export interface BlogPostBase {
 
 export type BlogPostUpdate = Partial<BlogPostBase>;
 
+/**
+ * Partial write shape that also allows null. An omitted field is left alone by
+ * the server, so clearing a value has to be sent as an explicit null. Only the
+ * fields being changed belong in it: a stray `view_count: null` would wipe the count.
+ */
+export type BlogPostWritePayload = Partial<
+  { [K in keyof BlogPostBase]: NonNullable<BlogPostBase[K]> | null }
+>;
+
 export interface BlogPostResponse extends BlogPostBase {
   id: number;
   published_at?: string | null;
   created_at: string;
+  updated_at: string;
+}
+
+/** Counters only, returned by the endpoint the editor polls while it is open. */
+export interface BlogPostMetrics {
+  id: number;
+  reading_time_minutes: number | null;
+  reading_time_overridden: boolean;
+  view_count: number;
+  like_count: number;
   updated_at: string;
 }
 
@@ -1065,14 +1086,14 @@ class AdminApiService extends ApiService {
     return this.request<BlogPostResponse[]>('/admin/blog');
   }
 
-  async createBlogPost(payload: BlogPostBase): Promise<BlogPostResponse> {
+  async createBlogPost(payload: BlogPostBase | BlogPostWritePayload): Promise<BlogPostResponse> {
     return this.request<BlogPostResponse>('/admin/blog', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
-  async updateBlogPost(id: number, payload: BlogPostUpdate): Promise<BlogPostResponse> {
+  async updateBlogPost(id: number, payload: BlogPostUpdate | BlogPostWritePayload): Promise<BlogPostResponse> {
     return this.request<BlogPostResponse>(`/admin/blog/${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
@@ -1083,6 +1104,10 @@ class AdminApiService extends ApiService {
     return this.request<{ message: string }>(`/admin/blog/${id}`, {
       method: 'DELETE',
     });
+  }
+
+  async getBlogPostMetrics(id: number): Promise<BlogPostMetrics> {
+    return this.request<BlogPostMetrics>(`/admin/blog/${id}/metrics`);
   }
 
   // Media

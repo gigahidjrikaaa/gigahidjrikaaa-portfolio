@@ -8,8 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Plus, Edit, Trash2, Eye, UploadCloud, FileText, Download } from "lucide-react";
 import Tooltip from "@/components/ui/tooltip";
 import { useToast } from "@/components/ui/toast";
-import { adminApi, BlogPostBase, BlogPostResponse, ScrapeResult } from "@/services/api";
-import BlogPostForm from "@/components/admin/BlogPostForm";
+import { adminApi, BlogPostResponse, BlogPostWritePayload, ScrapeResult } from "@/services/api";
+import BlogPostEditorModal from "@/components/admin/blog/editor/BlogPostEditorModal";
 import ImportPlatformModal from "@/components/admin/ImportPlatformModal";
 import LoadingAnimation from "@/components/ui/LoadingAnimation";
 
@@ -102,7 +102,7 @@ const BlogPostsManagement = () => {
 
   const toastForSave = (
     action: "created" | "updated",
-    payload: BlogPostBase,
+    payload: BlogPostWritePayload,
   ) => {
     const title = payload.title || "Post";
     if (payload.status === "published") {
@@ -120,9 +120,10 @@ const BlogPostsManagement = () => {
         });
       }
     } else if (payload.status === "coming_soon") {
+      // These posts are public today: listed and readable, only the counters are off.
       toast({
-        title: "Scheduled \u2014 Coming Soon",
-        description: `\u201c${title}\u201d is queued and will show as \u201cComing Soon\u201d to visitors.`,
+        title: action === "created" ? "Coming soon post published" : "Coming soon post updated",
+        description: `\u201c${title}\u201d is live and readable. Views and likes are not counted for it.`,
         variant: "success",
       });
     } else {
@@ -135,19 +136,18 @@ const BlogPostsManagement = () => {
     }
   };
 
-  const handleSave = async (payload: BlogPostBase) => {
+  const handleSave = async (payload: BlogPostWritePayload) => {
     try {
       if (selected) {
-        const updated = await adminApi.updateBlogPost(selected.id, payload);
-        setPosts((prev) => prev.map((item) => (item.id === selected.id ? updated : item)));
+        await adminApi.updateBlogPost(selected.id, payload);
         toastForSave("updated", payload);
       } else {
-        const created = await adminApi.createBlogPost(payload);
-        setPosts((prev) => [created, ...prev]);
+        await adminApi.createBlogPost(payload);
         toastForSave("created", payload);
       }
       setIsModalOpen(false);
       setSelected(null);
+      setImportedData(null);
     } catch (error) {
       console.error("Failed to save blog post", error);
       const message = error instanceof Error ? error.message : undefined;
@@ -156,9 +156,18 @@ const BlogPostsManagement = () => {
         description: message && !message.startsWith("API Error") ? message : "Please review the fields and try again.",
         variant: "error",
       });
-      // Re-throw so the form's isSubmitting resets and the button re-enables
+      // Re-throw so the editor stays open and whatever was typed is not lost
       throw error;
     }
+  };
+
+  // The list is re-read when the editor closes: drafts autosave and metrics
+  // change from inside it, so merging a single response would fall behind.
+  const handleEditorClose = () => {
+    setIsModalOpen(false);
+    setSelected(null);
+    setImportedData(null);
+    fetchPosts().catch((error) => console.error("Failed to refresh blog posts", error));
   };
 
   const handleDelete = async (id: number) => {
@@ -328,9 +337,13 @@ const BlogPostsManagement = () => {
                           {post.category}
                         </span>
                       ) : null}
-                      {post.reading_time_minutes ? <span>{post.reading_time_minutes} min read</span> : null}
-                      {post.view_count ? <span>{post.view_count} views</span> : null}
-                      {post.like_count ? <span>{post.like_count} likes</span> : null}
+                      {post.reading_time_minutes != null ? (
+                        <span>{post.reading_time_minutes} min read{post.reading_time_overridden ? " (manual)" : ""}</span>
+                      ) : (
+                        <span className="text-slate-400">No reading time</span>
+                      )}
+                      <span>{post.view_count ?? 0} views</span>
+                      <span>{post.like_count ?? 0} likes</span>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -401,15 +414,11 @@ const BlogPostsManagement = () => {
       )}
 
       {isModalOpen ? (
-        <BlogPostForm
+        <BlogPostEditorModal
           post={selected}
           importedData={importedData}
           onSave={handleSave}
-          onCancel={() => {
-            setIsModalOpen(false);
-            setSelected(null);
-            setImportedData(null);
-          }}
+          onClose={handleEditorClose}
         />
       ) : null}
     </div>
