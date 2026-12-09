@@ -606,16 +606,35 @@ class ApiService {
     }
 
     if (!response.ok) {
-      // Try to extract the FastAPI `detail` field for a useful error message
-      let detail: string | undefined;
-      try {
-        const body = await response.json();
-        detail = typeof body?.detail === 'string' ? body.detail : undefined;
-      } catch { /* ignore parse errors */ }
-      throw new ApiError(detail || `API Error: ${response.statusText}`, response.status);
+      throw await this.apiErrorFrom(response);
     }
 
     return response.json();
+  }
+
+  /** Turns a failed response into an ApiError carrying the server's own message. */
+  private async apiErrorFrom(response: Response): Promise<ApiError> {
+    let detail: string | undefined;
+    try {
+      const body = await response.json();
+      const raw = body?.detail;
+      if (typeof raw === 'string') {
+        detail = raw;
+      } else if (Array.isArray(raw)) {
+        // FastAPI validation errors: one line per field the server rejected.
+        detail = raw
+          .map((issue: { msg?: string; loc?: (string | number)[] }) => {
+            const field = Array.isArray(issue?.loc) ? issue.loc[issue.loc.length - 1] : undefined;
+            return typeof field === 'string' && field !== 'body'
+              ? `${field}: ${issue?.msg ?? 'invalid value'}`
+              : issue?.msg ?? 'invalid value';
+          })
+          .join('; ');
+      }
+    } catch {
+      /* no JSON body; fall back to the status line */
+    }
+    return new ApiError(detail || `API Error: ${response.statusText}`, response.status);
   }
 
   // Auth endpoints
