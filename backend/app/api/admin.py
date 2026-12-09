@@ -773,7 +773,8 @@ async def create_blog_post(
         db.commit()
     except SAIntegrityError as exc:
         db.rollback()
-        if "ix_blog_posts_slug" not in str(exc.orig):
+        # Postgres names the index, SQLite only the column.
+        if "blog_posts_slug" not in str(exc.orig) and "blog_posts.slug" not in str(exc.orig):
             raise HTTPException(status_code=409, detail="A blog post with these details already exists.")
         # Auto-deduplicate the slug by appending -2, -3, …
         base_slug = str(post.slug or "post")

@@ -13,5 +13,4 @@ export const API_BASE_URL = (
 ).replace(/\/+$/, "");
 
 /** Share image for pages that have none of their own, unless the admin SEO settings set one. */
-export const OG_FALLBACK_IMAGE =
-  "https://images.unsplash.com/photo-1517694712202-14dd9538a97?w=1200&h=630&fit=crop";
+export const OG_FALLBACK_IMAGE = `${SITE_URL}/og-default.jpg`;
