@@ -34,6 +34,8 @@ class User(Base):
     last_login = Column(DateTime, nullable=True)
     failed_login_attempts = Column(Integer, default=0)
     locked_until = Column(DateTime, nullable=True)
+    # Bumped to invalidate every token issued before it (logout, password change).
+    token_version = Column(Integer, nullable=False, server_default="0")
 
 
 

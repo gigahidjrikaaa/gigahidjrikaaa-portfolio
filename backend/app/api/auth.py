@@ -75,10 +75,14 @@ async def login_for_access_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(data={"sub": user.username}, expires_delta=access_token_expires)
+    access_token = create_access_token(
+        data={"sub": user.username, "ver": user.token_version}, expires_delta=access_token_expires
+    )
 
     refresh_token_expires = timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    refresh_token = create_refresh_token(data={"sub": user.username}, expires_delta=refresh_token_expires)
+    refresh_token = create_refresh_token(
+        data={"sub": user.username, "ver": user.token_version}, expires_delta=refresh_token_expires
+    )
 
     csrf_token = generate_csrf_token()
     max_age = int(access_token_expires.total_seconds())
@@ -109,10 +113,14 @@ async def login_json(
             headers={"WWW-Authenticate": "Bearer"},
         )
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(data={"sub": user.username}, expires_delta=access_token_expires)
+    access_token = create_access_token(
+        data={"sub": user_login.username, "ver": user.token_version}, expires_delta=access_token_expires
+    )
 
     refresh_token_expires = timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    refresh_token = create_refresh_token(data={"sub": user.username}, expires_delta=refresh_token_expires)
+    refresh_token = create_refresh_token(
+        data={"sub": user_login.username, "ver": user.token_version}, expires_delta=refresh_token_expires
+    )
 
     csrf_token = generate_csrf_token()
     max_age = int(access_token_expires.total_seconds())
@@ -168,12 +176,23 @@ async def refresh_access_token(
             detail="User not found",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    # A refresh token from before a logout or password change is stale.
+    if payload.get("ver", 0) != user.token_version:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(data={"sub": username}, expires_delta=access_token_expires)
+    access_token = create_access_token(
+        data={"sub": username, "ver": user.token_version}, expires_delta=access_token_expires
+    )
 
     refresh_token_expires = timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    rotated_refresh_token = create_refresh_token(data={"sub": username}, expires_delta=refresh_token_expires)
+    rotated_refresh_token = create_refresh_token(
+        data={"sub": username, "ver": user.token_version}, expires_delta=refresh_token_expires
+    )
 
     csrf_token = generate_csrf_token()
     max_age = int(access_token_expires.total_seconds())
@@ -203,7 +222,23 @@ async def verify_token(current_user: UserResponse = Depends(get_current_user)):
 
 
 @router.post("/logout")
-async def logout(response: Response):
+async def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+    # Clearing cookies is what the browser needs; bumping token_version is what
+    # actually revokes the refresh token, so a stolen cookie cannot outlive the
+    # logout. Only possible when the request still carries a valid session.
+    access_token = request.cookies.get(ACCESS_TOKEN_COOKIE_NAME)
+    if access_token:
+        try:
+            payload = jwt.decode(access_token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+            username = payload.get("sub")
+            if username:
+                user = db.query(User).filter(User.username == username).first()
+                if user:
+                    user.token_version += 1
+                    db.commit()
+        except JWTError:
+            pass  # An expired or bogus cookie still gets its cookies cleared.
+
     # Clear cookies.
     response.delete_cookie(
         key=ACCESS_TOKEN_COOKIE_NAME,

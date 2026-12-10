@@ -15,6 +15,8 @@ LOCKOUT_DURATION_MINUTES = 15
 # Password hashing
 # Use bcrypt_sha256 to avoid bcrypt's 72-byte password limit.
 pwd_context = CryptContext(schemes=["bcrypt_sha256", "bcrypt"], deprecated="auto")
+# Burned for unknown usernames so login takes the same time either way.
+_DUMMY_HASH = pwd_context.hash("timing-equalizer-not-a-real-password")
 security = HTTPBearer(auto_error=False)
 
 ACCESS_TOKEN_COOKIE_NAME = "access_token"
@@ -76,6 +78,8 @@ def reset_login_attempts(db: Session, user: User):
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
     to_encode.setdefault("type", "access")
+    # Unique id: tokens minted in the same second must not be identical strings.
+    to_encode.setdefault("jti", secrets.token_urlsafe(8))
     if expires_delta:
         expire = datetime.utcnow() + expires_delta
     else:
@@ -88,6 +92,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
 def create_refresh_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
     to_encode.setdefault("type", "refresh")
+    to_encode.setdefault("jti", secrets.token_urlsafe(8))
     if expires_delta:
         expire = datetime.utcnow() + expires_delta
     else:
@@ -99,6 +104,9 @@ def create_refresh_token(data: dict, expires_delta: Optional[timedelta] = None):
 def authenticate_user(db: Session, username: str, password: str):
     user = db.query(User).filter(User.username == username).first()
     if not user:
+        # Match the cost of a real check so response timing cannot reveal
+        # whether the username exists.
+        pwd_context.verify(password, _DUMMY_HASH)
         return None
 
     if is_account_locked(user):
@@ -156,6 +164,10 @@ async def get_current_user(
         
     user = db.query(User).filter(User.username == username_from_payload).first()
     if user is None:
+        raise credentials_exception
+    # A token minted before the current token_version (logout, password change)
+    # is stale and must not work, even though its signature is still valid.
+    if payload.get("ver", 0) != user.token_version:
         raise credentials_exception
     return user
 
