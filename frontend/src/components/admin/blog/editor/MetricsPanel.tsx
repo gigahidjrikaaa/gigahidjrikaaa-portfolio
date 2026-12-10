@@ -183,7 +183,7 @@ const MetricsPanel = ({ postId, actions }: MetricsPanelProps) => {
       toast({ title, description, variant: "success" });
     } catch (error) {
       toast({
-        title: "Couldn&apos;t update the metric",
+        title: "Couldn't update the metric",
         description: errorMessage(error, "Nothing was changed. Please try again."),
         variant: "error",
       });

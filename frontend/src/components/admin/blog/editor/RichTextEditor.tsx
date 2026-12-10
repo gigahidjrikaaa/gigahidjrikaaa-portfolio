@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { EditorContent, Node, mergeAttributes, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import ImageExtension from "@tiptap/extension-image";
@@ -32,14 +32,42 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import Tooltip from "@/components/ui/tooltip";
 import { useToast } from "@/components/ui/toast";
-import { countWords, stripHtml } from "@/lib/blogContent";
+import { countWords, estimateReadingTime, stripHtml } from "@/lib/blogContent";
 import EditorDialog from "./EditorDialog";
 import { errorMessage, uploadBlogImage } from "./uploadBlogImage";
 import { useEditorStore } from "./editorStore";
 
 const YOUTUBE_ALLOW =
   "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+
+/** The keymap, as [binding, name], for tooltips and the Shortcuts reference. */
+const SHORTCUTS: [string, string][] = [
+  ["Mod+B", "Bold"],
+  ["Mod+I", "Italic"],
+  ["Mod+U", "Underline"],
+  ["Mod+Shift+X", "Strikethrough"],
+  ["Mod+E", "Inline code"],
+  ["Mod+Alt+2", "Heading 2"],
+  ["Mod+Shift+8", "Bullet list"],
+  ["Mod+Shift+7", "Numbered list"],
+  ["Mod+Shift+B", "Quote"],
+  ["Mod+Alt+C", "Code block"],
+  ["Mod+Z", "Undo"],
+  ["Mod+Shift+Z", "Redo"],
+  ["Mod+S", "Save"],
+  ["Mod+Shift+P", "Preview"],
+  ["Esc", "Close"],
+];
+
+/** Shortcut labels written the way the current platform writes them. */
+const isApple =
+  typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent || "");
+const prettyShortcut = (shortcut: string) =>
+  isApple
+    ? shortcut.replace(/Mod/g, "⌘").replace(/Alt/g, "⌥").replace(/Shift/g, "⇧")
+    : shortcut.replace(/Mod/g, "Ctrl").replace(/Alt/g, "Alt").replace(/Shift/g, "Shift");
 
 /**
  * YouTube embeds need a node of their own: without one the editor's schema
@@ -165,25 +193,31 @@ type Chain = ReturnType<Editor["chain"]>;
 
 interface ToolbarButtonProps {
   label: string;
+  /** What the keymap binds, e.g. "Mod+B". Shown in the tooltip. */
+  shortcut?: string;
   active?: boolean;
   disabled?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }
 
-const ToolbarButton = ({ label, active = false, disabled = false, onClick, children }: ToolbarButtonProps) => (
-  <button
-    type="button"
-    aria-label={label}
-    aria-pressed={active}
-    title={label}
-    disabled={disabled}
-    onClick={onClick}
-    className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 aria-pressed:bg-slate-900 aria-pressed:text-white disabled:pointer-events-none disabled:opacity-35 [&_svg]:h-4 [&_svg]:w-4"
-  >
-    {children}
-  </button>
-);
+const ToolbarButton = ({ label, shortcut, active = false, disabled = false, onClick, children }: ToolbarButtonProps) => {
+  const fullLabel = shortcut ? `${label} (${prettyShortcut(shortcut)})` : label;
+  return (
+    <Tooltip content={fullLabel}>
+      <button
+        type="button"
+        aria-label={fullLabel}
+        aria-pressed={active}
+        disabled={disabled}
+        onClick={onClick}
+        className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 aria-pressed:bg-slate-900 aria-pressed:text-white disabled:pointer-events-none disabled:opacity-35 [&_svg]:h-4 [&_svg]:w-4"
+      >
+        {children}
+      </button>
+    </Tooltip>
+  );
+};
 
 const ToolbarDivider = () => <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-slate-200" />;
 
@@ -213,6 +247,7 @@ const RichTextEditor = ({ loadedContent }: RichTextEditorProps) => {
   const addPendingUpload = useEditorStore((state) => state.addPendingUpload);
   const [toolbar, setToolbar] = useState<ToolbarState>(TOOLBAR_OFF);
   const [wordCount, setWordCount] = useState(() => countWords(stripHtml(loadedContent)));
+  const [readMinutes, setReadMinutes] = useState(() => estimateReadingTime(loadedContent));
   const [uploadingInline, setUploadingInline] = useState(false);
   const [linkDialog, setLinkDialog] = useState({ open: false, href: "", text: "", isNew: true });
   const [youtubeDialog, setYoutubeDialog] = useState({ open: false, url: "" });
@@ -228,6 +263,7 @@ const RichTextEditor = ({ loadedContent }: RichTextEditorProps) => {
   const syncContent = (html: string, shouldValidate: boolean) => {
     setValue("content", html, { shouldValidate, shouldDirty: true });
     setWordCount(countWords(stripHtml(html)));
+    setReadMinutes(estimateReadingTime(html));
   };
 
   const insertUploadedImage = async (file: File) => {
@@ -433,6 +469,7 @@ const RichTextEditor = ({ loadedContent }: RichTextEditorProps) => {
         >
           <ToolbarButton
             label="Paragraph"
+            shortcut="Mod+Alt+0"
             active={toolbar.paragraph}
             onClick={() => run((chain) => chain.setParagraph())}
           >
@@ -440,6 +477,7 @@ const RichTextEditor = ({ loadedContent }: RichTextEditorProps) => {
           </ToolbarButton>
           <ToolbarButton
             label="Heading 2"
+            shortcut="Mod+Alt+2"
             active={toolbar.heading2}
             onClick={() => run((chain) => chain.toggleHeading({ level: 2 }))}
           >
@@ -447,20 +485,22 @@ const RichTextEditor = ({ loadedContent }: RichTextEditorProps) => {
           </ToolbarButton>
           <ToolbarButton
             label="Heading 3"
+            shortcut="Mod+Alt+3"
             active={toolbar.heading3}
             onClick={() => run((chain) => chain.toggleHeading({ level: 3 }))}
           >
             <Heading3 />
           </ToolbarButton>
           <ToolbarDivider />
-          <ToolbarButton label="Bold" active={toolbar.bold} onClick={() => run((chain) => chain.toggleBold())}>
+          <ToolbarButton label="Bold" shortcut="Mod+B" active={toolbar.bold} onClick={() => run((chain) => chain.toggleBold())}>
             <Bold />
           </ToolbarButton>
-          <ToolbarButton label="Italic" active={toolbar.italic} onClick={() => run((chain) => chain.toggleItalic())}>
+          <ToolbarButton label="Italic" shortcut="Mod+I" active={toolbar.italic} onClick={() => run((chain) => chain.toggleItalic())}>
             <Italic />
           </ToolbarButton>
           <ToolbarButton
             label="Underline"
+            shortcut="Mod+U"
             active={toolbar.underline}
             onClick={() => run((chain) => chain.toggleUnderline())}
           >
@@ -468,17 +508,19 @@ const RichTextEditor = ({ loadedContent }: RichTextEditorProps) => {
           </ToolbarButton>
           <ToolbarButton
             label="Strikethrough"
+            shortcut="Mod+Shift+X"
             active={toolbar.strike}
             onClick={() => run((chain) => chain.toggleStrike())}
           >
             <Strikethrough />
           </ToolbarButton>
-          <ToolbarButton label="Inline code" active={toolbar.code} onClick={() => run((chain) => chain.toggleCode())}>
+          <ToolbarButton label="Inline code" shortcut="Mod+E" active={toolbar.code} onClick={() => run((chain) => chain.toggleCode())}>
             <Code />
           </ToolbarButton>
           <ToolbarDivider />
           <ToolbarButton
             label="Bullet list"
+            shortcut="Mod+Shift+8"
             active={toolbar.bulletList}
             onClick={() => run((chain) => chain.toggleBulletList())}
           >
@@ -486,6 +528,7 @@ const RichTextEditor = ({ loadedContent }: RichTextEditorProps) => {
           </ToolbarButton>
           <ToolbarButton
             label="Numbered list"
+            shortcut="Mod+Shift+7"
             active={toolbar.orderedList}
             onClick={() => run((chain) => chain.toggleOrderedList())}
           >
@@ -493,12 +536,13 @@ const RichTextEditor = ({ loadedContent }: RichTextEditorProps) => {
           </ToolbarButton>
           <ToolbarButton
             label="Quote"
+            shortcut="Mod+Shift+B"
             active={toolbar.blockquote}
             onClick={() => run((chain) => chain.toggleBlockquote())}
           >
             <Quote />
           </ToolbarButton>
-          <ToolbarButton label="Code block" onClick={() => run((chain) => chain.toggleCodeBlock())}>
+          <ToolbarButton label="Code block" shortcut="Mod+Alt+C" onClick={() => run((chain) => chain.toggleCodeBlock())}>
             <CodeXml />
           </ToolbarButton>
           <ToolbarButton label="Divider" onClick={() => run((chain) => chain.setHorizontalRule())}>
@@ -525,10 +569,10 @@ const RichTextEditor = ({ loadedContent }: RichTextEditorProps) => {
             <TextQuote />
           </ToolbarButton>
           <ToolbarDivider />
-          <ToolbarButton label="Undo" disabled={!toolbar.canUndo} onClick={() => run((chain) => chain.undo())}>
+          <ToolbarButton label="Undo" shortcut="Mod+Z" disabled={!toolbar.canUndo} onClick={() => run((chain) => chain.undo())}>
             <Undo2 />
           </ToolbarButton>
-          <ToolbarButton label="Redo" disabled={!toolbar.canRedo} onClick={() => run((chain) => chain.redo())}>
+          <ToolbarButton label="Redo" shortcut="Mod+Shift+Z" disabled={!toolbar.canRedo} onClick={() => run((chain) => chain.redo())}>
             <Redo2 />
           </ToolbarButton>
         </div>
@@ -540,9 +584,43 @@ const RichTextEditor = ({ loadedContent }: RichTextEditorProps) => {
             <Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading image...
           </span>
         ) : (
-          <span className="tabular-nums">{wordCount.toLocaleString()} words</span>
+          <span className="tabular-nums">
+            {wordCount.toLocaleString()} words
+            {readMinutes ? (
+              <>
+                <span aria-hidden className="mx-1.5 text-slate-300">
+                  |
+                </span>
+                ~{readMinutes} min read
+              </>
+            ) : null}
+          </span>
         )}
-        <span>Paste or drop an image to add it to the body.</span>
+        <span className="flex items-center gap-3">
+          <span>Paste or drop an image to add it to the body.</span>
+          <details className="group relative">
+            <summary className="cursor-pointer list-none whitespace-nowrap rounded px-1 py-0.5 font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
+              Shortcuts
+            </summary>
+            <div className="absolute bottom-full right-0 z-20 mb-1 w-64 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
+              <div className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5">
+                {SHORTCUTS.map(([keys, label]) => (
+                  <Fragment key={keys}>
+                    <span className="text-slate-600">{label}</span>
+                    <span>
+                      <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-[10px] text-slate-600">
+                        {prettyShortcut(keys)}
+                      </kbd>
+                    </span>
+                  </Fragment>
+                ))}
+              </div>
+              <p className="mt-2 border-t border-slate-100 pt-1.5 text-[11px] leading-snug text-slate-400">
+                On a Mac, ⌘ stands for Ctrl and ⌥ for Alt.
+              </p>
+            </div>
+          </details>
+        </span>
       </div>
 
       <EditorDialog
