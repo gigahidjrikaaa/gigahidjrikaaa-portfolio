@@ -521,6 +521,12 @@ export class ApiError extends Error {
 }
 
 class ApiService {
+  /**
+   * Set by the sign-in-again dialog. It resolves once the person has signed
+   * back in, and rejects if they chose to sign out instead.
+   */
+  requestReauth: (() => Promise<void>) | null = null;
+
   protected getCookie(name: string): string | null {
     if (typeof document === 'undefined') return null;
     const match = document.cookie.match(new RegExp(`(?:^|; )${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}=([^;]*)`));
@@ -599,9 +605,16 @@ class ApiService {
       try {
         await this.refreshToken();
       } catch {
-        throw new ApiError(`API Error: ${response.statusText}`, response.status);
+        // The session is gone for good. If the sign-in-again dialog is on
+        // screen, wait for the person to sign in, then carry on, so the page
+        // and whatever was typed into it are never lost.
+        if (!this.requestReauth) throw new ApiError(`API Error: ${response.statusText}`, response.status);
+        try {
+          await this.requestReauth();
+        } catch {
+          throw new ApiError("Session ended.", 401);
+        }
       }
-
       response = await executeRequest();
     }
 

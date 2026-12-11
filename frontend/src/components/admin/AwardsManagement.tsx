@@ -7,6 +7,7 @@ import Tooltip from "@/components/ui/tooltip";
 import { useToast } from "@/components/ui/toast";
 import { adminApi, AwardBase, AwardResponse } from "@/services/api";
 import AwardForm from "./AwardForm";
+import { saveErrorDescription } from "@/lib/saveError";
 
 const copy = {
   title: "Awards",
@@ -64,7 +65,7 @@ const AwardsManagement = () => {
       console.error("Failed to save award", error);
       toast({
         title: "Unable to save award",
-        description: "Please review the fields and try again.",
+        description: saveErrorDescription(error),
         variant: "error",
       });
     }

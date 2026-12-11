@@ -9,6 +9,7 @@ import { Plus, Edit, Trash2, GripVertical } from 'lucide-react';
 import Tooltip from '@/components/ui/tooltip';
 import { useToast } from '@/components/ui/toast';
 import { SkillBase, SkillResponse } from '@/services/api';
+import { saveErrorDescription } from "@/lib/saveError";
 
 const PROFICIENCY_LABELS: Record<number, string> = {
   1: 'Beginner',
@@ -65,7 +66,7 @@ const SkillManagement = () => {
       console.error('Failed to save skill:', error);
       toast({
         title: 'Unable to save skill',
-        description: 'Please review the fields and try again.',
+        description: saveErrorDescription(error),
         variant: 'error',
       });
     }

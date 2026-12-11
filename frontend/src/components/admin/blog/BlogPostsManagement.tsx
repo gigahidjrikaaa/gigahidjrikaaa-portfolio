@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Plus, Edit, Trash2, Eye, UploadCloud, FileText, Download } from "lucide-react";
 import Tooltip from "@/components/ui/tooltip";
 import { useToast } from "@/components/ui/toast";
-import { adminApi, ApiError, BlogPostResponse, BlogPostWritePayload, ScrapeResult } from "@/services/api";
+import { adminApi, BlogPostResponse, BlogPostWritePayload, ScrapeResult } from "@/services/api";
+import { saveErrorDescription } from "@/lib/saveError";
 import BlogPostEditorModal from "@/components/admin/blog/editor/BlogPostEditorModal";
 import ImportPlatformModal from "@/components/admin/ImportPlatformModal";
 import LoadingAnimation from "@/components/ui/LoadingAnimation";
@@ -150,27 +151,10 @@ const BlogPostsManagement = () => {
       setImportedData(null);
     } catch (error) {
       console.error("Failed to save blog post", error);
-      // Say why it failed. The editor's own validation already ran, so by this
-      // point a field problem is the server's answer, not a blank form.
-      let description = "The save failed on the way to the server. Nothing you typed was lost — try again.";
-      if (error instanceof ApiError) {
-        if (error.status === 401 || error.status === 403) {
-          description = "Your sign-in expired, so the server refused the save. Sign in again — the editor still holds your text.";
-        } else if (error.status === 422) {
-          description = error.message.startsWith("API Error")
-            ? "The server rejected a value in this post. Check the URL and image fields, then try again."
-            : error.message;
-        } else if (error.status >= 500) {
-          description = "The server had a problem saving. Nothing was lost — try again in a moment.";
-        } else if (!error.message.startsWith("API Error")) {
-          description = error.message;
-        }
-      } else if (error instanceof Error && error.message && !error.message.startsWith("API Error")) {
-        description = error.message;
-      }
+      // Say why it failed: a field problem, an expired session or a server fault.
       toast({
         title: "Unable to save post",
-        description,
+        description: saveErrorDescription(error, "The save did not reach the server. Nothing you typed was lost; try again."),
         variant: "error",
       });
       // Re-throw so the editor stays open and whatever was typed is not lost

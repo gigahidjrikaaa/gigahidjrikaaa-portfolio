@@ -9,6 +9,7 @@ import { Plus, Edit, Trash2, GripVertical } from 'lucide-react';
 import Tooltip from '@/components/ui/tooltip';
 import { useToast } from '@/components/ui/toast';
 import { ExperienceBase, ExperienceResponse } from '@/services/api';
+import { saveErrorDescription } from "@/lib/saveError";
 
 const ExperienceManagement = () => {
   const { experience, fetchExperience, createExperience, updateExperience, deleteExperience } = useAdminStore();
@@ -52,7 +53,7 @@ const ExperienceManagement = () => {
       console.error('Failed to save experience:', error);
       toast({
         title: 'Unable to save experience',
-        description: 'Please review the fields and try again.',
+        description: saveErrorDescription(error),
         variant: 'error',
       });
     }

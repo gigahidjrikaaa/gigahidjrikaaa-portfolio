@@ -7,6 +7,7 @@ import Tooltip from "@/components/ui/tooltip";
 import { useToast } from "@/components/ui/toast";
 import { adminApi, ServiceBase, ServiceResponse } from "@/services/api";
 import ServiceForm from "./ServiceForm";
+import { saveErrorDescription } from "@/lib/saveError";
 
 const copy = {
   title: "Services",
@@ -64,7 +65,7 @@ const ServicesManagement = () => {
       console.error("Failed to save service", error);
       toast({
         title: "Unable to save service",
-        description: "Please review the fields and try again.",
+        description: saveErrorDescription(error),
         variant: "error",
       });
     }

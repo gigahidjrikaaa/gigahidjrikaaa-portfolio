@@ -15,6 +15,7 @@ import {
   getCredentialStatusLabel,
 } from "@/lib/certificateMeta";
 import CertificateForm from "./CertificateForm";
+import { saveErrorDescription } from "@/lib/saveError";
 
 const copy = {
   title: "Certificates Studio",
@@ -73,7 +74,7 @@ const CertificatesManagement = () => {
       console.error("Failed to save certificate", error);
       toast({
         title: "Unable to save certificate",
-        description: "Please review the fields and try again.",
+        description: saveErrorDescription(error),
         variant: "error",
       });
     }
