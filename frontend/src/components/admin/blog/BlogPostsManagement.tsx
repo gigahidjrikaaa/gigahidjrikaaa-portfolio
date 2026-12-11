@@ -1,5 +1,7 @@
 "use client";
 
+import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -20,7 +22,6 @@ const copy = {
   add: "New Post",
   searchPlaceholder: "Search by title, slug, or tag",
   empty: "No blog posts yet. Create the first one to get started.",
-  confirmDelete: "Are you sure you want to delete this post?",
   status: {
     all: "All",
     draft: "Drafts",
@@ -171,8 +172,10 @@ const BlogPostsManagement = () => {
     fetchPosts().catch((error) => console.error("Failed to refresh blog posts", error));
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDelete = async (id: number) => {
-    if (!confirm(copy.confirmDelete)) return;
+    if (!(await confirmDialog(deleteConfirmation("post")))) return;
     try {
       await adminApi.deleteBlogPost(id);
       setPosts((prev) => prev.filter((item) => item.id !== id));

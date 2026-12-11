@@ -1,5 +1,7 @@
 "use client";
 
+import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
+
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -64,8 +66,10 @@ const ClientsManagement = () => {
     setIsModalOpen(true);
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDelete = async (id: number) => {
-    if (!confirm("Are you sure you want to delete this client?")) return;
+    if (!(await confirmDialog(deleteConfirmation("client")))) return;
     try {
       await adminApi.deleteClient(id);
       setClients((prev) => prev.filter((c) => c.id !== id));

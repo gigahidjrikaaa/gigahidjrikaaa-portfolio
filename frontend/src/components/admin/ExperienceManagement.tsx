@@ -1,4 +1,6 @@
 "use client";
+
+import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import ExperienceForm from './ExperienceForm';
@@ -59,8 +61,10 @@ const ExperienceManagement = () => {
     }
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDeleteExperience = async (id: number) => {
-    if (confirm('Are you sure you want to delete this experience entry?')) {
+    if (await confirmDialog(deleteConfirmation("experience entry"))) {
       try {
         await deleteExperience(id);
         toast({

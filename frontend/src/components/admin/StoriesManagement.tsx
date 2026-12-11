@@ -1,5 +1,7 @@
 "use client";
 
+import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
+
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -73,8 +75,10 @@ const StoriesManagement = () => {
     setIsModalOpen(true);
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDelete = async (id: number) => {
-    if (!confirm("Are you sure you want to delete this story?")) return;
+    if (!(await confirmDialog(deleteConfirmation("story")))) return;
     try {
       await adminApi.deleteStory(id);
       setStories((prev) => prev.filter((s) => s.id !== id));

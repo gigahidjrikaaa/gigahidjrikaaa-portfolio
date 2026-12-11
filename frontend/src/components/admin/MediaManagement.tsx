@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirm } from "@/components/admin/ConfirmProvider";
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { adminApi, MediaAssetResponse } from "@/services/api";
@@ -194,8 +196,15 @@ const MediaManagement = () => {
     }
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDelete = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this image?')) return;
+    if (!(await confirmDialog({
+      title: "Delete this image?",
+      description:
+        "The file is deleted from Cloudinary for good. Any page or field still using it will show a missing image. There is no undo.",
+      confirmLabel: "Delete image",
+    }))) return;
 
     try {
       await adminApi.deleteMediaAsset(id);

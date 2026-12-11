@@ -1,5 +1,7 @@
 "use client";
 
+import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
+
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -71,8 +73,10 @@ const GitHubReposManagement = () => {
     setIsModalOpen(true);
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDelete = async (id: number) => {
-    if (!confirm("Are you sure you want to remove this highlighted repository?")) {
+    if (!(await confirmDialog(deleteConfirmation("highlighted repository")))) {
       return;
     }
 

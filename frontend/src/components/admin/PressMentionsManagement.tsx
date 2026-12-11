@@ -1,5 +1,7 @@
 "use client";
 
+import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
+
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -479,8 +481,10 @@ const PressMentionsManagement = () => {
     });
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDelete = async (id: number) => {
-    if (!confirm("Delete this press mention?")) return;
+    if (!(await confirmDialog(deleteConfirmation("press mention")))) return;
     try {
       await adminApi.deletePressMention(id);
       setMentions((prev) => prev.filter((m) => m.id !== id));

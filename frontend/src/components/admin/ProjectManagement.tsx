@@ -1,4 +1,6 @@
 "use client";
+
+import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import ProjectForm from './ProjectForm';
@@ -130,8 +132,10 @@ const ProjectManagement = () => {
     }
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDeleteProject = async (id: number) => {
-    if (confirm('Are you sure you want to delete this project?')) {
+    if (await confirmDialog(deleteConfirmation("project"))) {
       try {
         await deleteProject(id);
         toast({

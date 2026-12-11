@@ -1,4 +1,6 @@
 "use client";
+
+import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import EducationForm from './EducationForm';
@@ -59,8 +61,10 @@ const EducationManagement = () => {
     }
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDeleteEducation = async (id: number) => {
-    if (confirm('Are you sure you want to delete this education entry?')) {
+    if (await confirmDialog(deleteConfirmation("education entry"))) {
       try {
         await deleteEducation(id);
         toast({

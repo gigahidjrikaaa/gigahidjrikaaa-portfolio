@@ -1,4 +1,6 @@
 "use client";
+
+import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +15,6 @@ const copy = {
   title: "Services",
   empty: "No services found. Add one to get started!",
   add: "Add Service",
-  confirmDelete: "Are you sure you want to delete this service?",
 };
 
 const ServicesManagement = () => {
@@ -71,8 +72,10 @@ const ServicesManagement = () => {
     }
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDelete = async (id: number) => {
-    if (!confirm(copy.confirmDelete)) return;
+    if (!(await confirmDialog(deleteConfirmation("service")))) return;
     try {
       await adminApi.deleteService(id);
       setServices((prev) => prev.filter((item) => item.id !== id));

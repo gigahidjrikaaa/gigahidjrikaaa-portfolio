@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirm } from "@/components/admin/ConfirmProvider";
+
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
@@ -229,12 +231,17 @@ const ImageMediaField: React.FC<ImageMediaFieldProps> = ({
     onChange("");
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDelete = async () => {
     if (!value) return;
 
-    const shouldDelete = window.confirm(
-      "Delete this image from Cloudinary and remove it from this field?"
-    );
+    const shouldDelete = await confirmDialog({
+      title: "Delete this image?",
+      description:
+        "The file is deleted from Cloudinary for good and removed from this field. Anything else still using it will show a missing image. There is no undo.",
+      confirmLabel: "Delete image",
+    });
     if (!shouldDelete) return;
 
     try {

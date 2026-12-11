@@ -1,4 +1,6 @@
 "use client";
+
+import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
 import { useEffect } from 'react';
 import { useAdminStore } from '@/store/adminStore';
 import { Button } from '@/components/ui/button';
@@ -33,8 +35,10 @@ const ContactMessageManagement = () => {
     }
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDeleteMessage = async (id: number) => {
-    if (confirm('Are you sure you want to delete this message?')) {
+    if (await confirmDialog(deleteConfirmation("message", "This permanently deletes the message. There is no undo."))) {
       try {
         await deleteMessage(id);
         toast({

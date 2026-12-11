@@ -1,4 +1,6 @@
 "use client";
+
+import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import SkillForm from './SkillForm';
@@ -72,8 +74,10 @@ const SkillManagement = () => {
     }
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDeleteSkill = async (id: number) => {
-    if (confirm('Are you sure you want to delete this skill?')) {
+    if (await confirmDialog(deleteConfirmation("skill"))) {
       try {
         await deleteSkill(id);
         toast({

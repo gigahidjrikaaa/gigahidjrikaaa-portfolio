@@ -1,4 +1,6 @@
 "use client";
+
+import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +24,6 @@ const copy = {
   subtitle: "Curate professional credentials with type-aware metadata and better sorting.",
   empty: "No certificates found. Add one to get started!",
   add: "Add Certificate",
-  confirmDelete: "Are you sure you want to delete this certificate?",
 };
 
 const CertificatesManagement = () => {
@@ -80,8 +81,10 @@ const CertificatesManagement = () => {
     }
   };
 
+  const confirmDialog = useConfirm();
+
   const handleDelete = async (id: number) => {
-    if (!confirm(copy.confirmDelete)) return;
+    if (!(await confirmDialog(deleteConfirmation("certificate")))) return;
     try {
       await adminApi.deleteCertificate(id);
       setCertificates((prev) => prev.filter((item) => item.id !== id));
