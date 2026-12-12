@@ -14,7 +14,7 @@ from ..auth import (
     REFRESH_TOKEN_COOKIE_NAME,
     CSRF_COOKIE_NAME,
 )
-from ..schemas import Token, TokenVerificationResponse, UserResponse, UserLogin
+from ..schemas import CsrfResponse, Token, TokenVerificationResponse, UserResponse, UserLogin
 from ..config import settings
 from jose import JWTError, jwt
 
@@ -61,6 +61,38 @@ def _set_auth_cookies(
     )
 
 
+def _set_csrf_cookie(response: Response, csrf_token: str, max_age: int) -> None:
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=csrf_token,
+        httponly=False,
+        secure=settings.auth_cookie_secure,
+        samesite=settings.auth_cookie_samesite,
+        max_age=max_age,
+        path="/",
+    )
+
+
+@router.get("/csrf", response_model=CsrfResponse)
+async def get_csrf_token(request: Request, response: Response):
+    """
+    Hands the page the token it must echo back on writes. The page needs this
+    when the API lives on another site and cannot read the cookie itself, and
+    after a reload, when the copy it held in memory is gone. No session is
+    required: only CORS-approved origins can read the answer, and a token on
+    its own grants nothing.
+    """
+    csrf_token = request.cookies.get(CSRF_COOKIE_NAME)
+    if not csrf_token:
+        csrf_token = generate_csrf_token()
+        _set_csrf_cookie(
+            response=response,
+            csrf_token=csrf_token,
+            max_age=int(timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS).total_seconds()),
+        )
+    return {"csrf_token": csrf_token}
+
+
 @router.post("/login", response_model=Token)
 async def login_for_access_token(
     response: Response,
@@ -96,7 +128,7 @@ async def login_for_access_token(
         access_max_age=max_age,
         refresh_max_age=refresh_max_age,
     )
-    return {"access_token": access_token, "token_type": "bearer"}
+    return {"access_token": access_token, "token_type": "bearer", "csrf_token": csrf_token}
 
 
 @router.post("/login-json", response_model=Token)
@@ -134,7 +166,7 @@ async def login_json(
         access_max_age=max_age,
         refresh_max_age=refresh_max_age,
     )
-    return {"access_token": access_token, "token_type": "bearer"}
+    return {"access_token": access_token, "token_type": "bearer", "csrf_token": csrf_token}
 
 
 @router.post("/refresh", response_model=Token)
@@ -207,7 +239,7 @@ async def refresh_access_token(
         refresh_max_age=refresh_max_age,
     )
 
-    return {"access_token": access_token, "token_type": "bearer"}
+    return {"access_token": access_token, "token_type": "bearer", "csrf_token": csrf_token}
 
 
 @router.get("/me", response_model=UserResponse)

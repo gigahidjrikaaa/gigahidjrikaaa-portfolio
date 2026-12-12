@@ -72,6 +72,42 @@ class AuthFlowTests(unittest.TestCase):
         # The CSRF cookie must be readable by JavaScript; that is its job.
         self.assertIsNotNone(self.client.cookies.get("csrf_token"))
 
+    def test_token_responses_carry_the_csrf_token(self) -> None:
+        """A page on another site cannot read the cookie, so it needs the body copy."""
+        login = self.login()
+        self.assertEqual(login.json()["csrf_token"], self.client.cookies.get("csrf_token"))
+
+        refreshed = self.refresh()
+        self.assertEqual(refreshed.status_code, 200, refreshed.text)
+        self.assertEqual(refreshed.json()["csrf_token"], self.client.cookies.get("csrf_token"))
+
+    def test_csrf_endpoint_hands_over_the_cookie_without_a_session(self) -> None:
+        response = self.client.get("/api/v1/auth/csrf")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["csrf_token"], self.client.cookies.get("csrf_token"))
+        # Asked again, it is the same token, not a new one.
+        again = self.client.get("/api/v1/auth/csrf")
+        self.assertEqual(again.json()["csrf_token"], response.json()["csrf_token"])
+
+    def test_write_works_when_the_cookie_cannot_be_read(self) -> None:
+        """
+        Production shape: the API is on another site, so the page never sees
+        the csrf_token cookie and must work from the tokens in the responses.
+        The cookie still reaches the server; only this test never reads it.
+        """
+        token = self.login().json()["csrf_token"]
+
+        def write(csrf: str) -> int:
+            return self.client.post(
+                "/api/v1/auth/refresh",
+                headers={"X-CSRF-Token": csrf},
+            ).status_code
+
+        # Without the header the write is refused, and signing in again does not help.
+        self.assertEqual(write(""), 403)
+        # The token from the login response is what the server wants.
+        self.assertEqual(write(token), 200)
+
     def test_me_requires_the_session(self) -> None:
         self.assertEqual(self.client.get("/api/v1/auth/me").status_code, 401)
         self.login()

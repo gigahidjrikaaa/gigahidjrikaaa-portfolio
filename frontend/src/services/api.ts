@@ -327,6 +327,7 @@ export interface UserLogin {
 export interface Token {
   access_token: string;
   token_type: string;
+  csrf_token?: string;
 }
 
 export interface UserResponse {
@@ -527,10 +528,51 @@ class ApiService {
    */
   requestReauth: (() => Promise<void>) | null = null;
 
+  /**
+   * The server also sets the CSRF token as a cookie, but a cookie belongs to
+   * the API's own site: when the API is on another host (production) this page
+   * can neither read that cookie nor keep it across a reload. So the server
+   * hands the token over in responses, and the last one is kept here.
+   */
+  private csrfToken: string | null = null;
+  private csrfRequest: Promise<void> | null = null;
+  private refreshing: Promise<Token> | null = null;
+
+  private needsCsrf(endpoint: string, method: string): boolean {
+    const upper = (method || 'GET').toUpperCase();
+    return ['POST', 'PUT', 'PATCH', 'DELETE'].includes(upper) && !endpoint.startsWith('/auth/login');
+  }
+
+  /**
+   * Makes sure a write can be verified. Never throws: without a token the
+   * request still goes out, and the server's answer is reported as usual.
+   */
+  protected async ensureCsrf(endpoint: string, method: string): Promise<void> {
+    if (!this.needsCsrf(endpoint, method) || this.getCookie('csrf_token') || this.csrfToken) return;
+    this.csrfRequest ??= this.request<{ csrf_token: string }>('/auth/csrf', undefined, true, false)
+      .then((result) => {
+        this.csrfToken = result.csrf_token;
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        this.csrfRequest = null;
+      });
+    await this.csrfRequest;
+  }
+
   protected getCookie(name: string): string | null {
     if (typeof document === 'undefined') return null;
     const match = document.cookie.match(new RegExp(`(?:^|; )${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}=([^;]*)`));
     return match ? decodeURIComponent(match[1]) : null;
+  }
+
+  /**
+   * Headers for the few calls that use fetch directly, because they stream a
+   * body. Takes care of the CSRF token first, the way request() does.
+   */
+  protected async authHeadersWithCsrf(endpoint: string, method: string, includeJson = true) {
+    await this.ensureCsrf(endpoint, method);
+    return this.getAuthHeaders(endpoint, method, includeJson);
   }
 
   protected getAuthHeaders(endpoint: string, method: string, includeJson: boolean = true) {
@@ -539,10 +581,8 @@ class ApiService {
     };
 
     // For cookie-based auth, include CSRF token for state-changing requests.
-    const upper = (method || 'GET').toUpperCase();
-    const needsCsrf = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(upper) && !endpoint.startsWith('/auth/login');
-    if (needsCsrf) {
-      const csrf = this.getCookie('csrf_token');
+    if (this.needsCsrf(endpoint, method)) {
+      const csrf = this.getCookie('csrf_token') ?? this.csrfToken;
       if (csrf) {
         headers['X-CSRF-Token'] = csrf;
       }
@@ -595,6 +635,8 @@ class ApiService {
       }
     };
 
+    await this.ensureCsrf(endpoint, method);
+
     let response = await executeRequest();
 
     const shouldSkipRefresh = endpoint.startsWith('/auth/login')
@@ -602,6 +644,18 @@ class ApiService {
       || endpoint === '/auth/logout';
 
     if (!response.ok && allowRefresh && !shouldSkipRefresh && (response.status === 401 || response.status === 403)) {
+      // A 403 is most often a stale CSRF token: another tab refreshed the
+      // session, and the server moved the token on. Take the current one and
+      // try again before touching the session itself.
+      if (response.status === 403) {
+        this.csrfToken = null;
+        await this.ensureCsrf(endpoint, method);
+        const retried = await executeRequest();
+        if (retried.ok) return retried.json();
+        const error = await this.apiErrorFrom(retried);
+        // Anything but an expired sign-in or the same complaint is final.
+        if (retried.status !== 401 && !/csrf/i.test(error.message)) throw error;
+      }
       try {
         await this.refreshToken();
       } catch {
@@ -652,22 +706,33 @@ class ApiService {
 
   // Auth endpoints
   async login(username: string, password: string): Promise<Token> {
-    return this.request<Token>('/auth/login-json', {
+    const token = await this.request<Token>('/auth/login-json', {
       method: 'POST',
       body: JSON.stringify({ username, password })
     });
+    this.csrfToken = token.csrf_token ?? null;
+    return token;
   }
 
-  async refreshToken(): Promise<Token> {
-    return this.request<Token>('/auth/refresh', {
+  /** One refresh at a time: parallel requests would each rotate the token. */
+  refreshToken(): Promise<Token> {
+    this.refreshing ??= this.request<Token>('/auth/refresh', {
       method: 'POST',
-    }, true, false);
+    }, true, false)
+      .then((token) => {
+        this.csrfToken = token.csrf_token ?? null;
+        return token;
+      })
+      .finally(() => {
+        this.refreshing = null;
+      });
+    return this.refreshing;
   }
 
   async logout(): Promise<{ success: boolean }> {
     return this.request<{ success: boolean }>('/auth/logout', {
       method: 'POST',
-    });
+    }, true, false);
   }
 
   async verifyToken(): Promise<{ valid: boolean; user?: UserResponse | null }> {
@@ -875,7 +940,7 @@ class AdminApiService extends ApiService {
       method: 'POST',
       credentials: 'include',
       headers: {
-        ...this.getAuthHeaders('/admin/profile/import-linkedin-pdf', 'POST', false),
+        ...(await this.authHeadersWithCsrf('/admin/profile/import-linkedin-pdf', 'POST', false)),
       },
       body: formData,
     });
@@ -1197,7 +1262,7 @@ class AdminApiService extends ApiService {
       method: 'POST',
       credentials: 'include',
       headers: {
-        ...this.getAuthHeaders('/admin/media/upload', 'POST', false)
+        ...(await this.authHeadersWithCsrf('/admin/media/upload', 'POST', false))
       },
       body: formData
     });
@@ -1268,7 +1333,7 @@ class AdminApiService extends ApiService {
       method: 'DELETE',
       credentials: 'include',
       headers: {
-        ...this.getAuthHeaders(`/admin/github-repos/${id}`, 'DELETE')
+        ...(await this.authHeadersWithCsrf(`/admin/github-repos/${id}`, 'DELETE'))
       }
     });
 

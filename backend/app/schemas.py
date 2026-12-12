@@ -413,6 +413,13 @@ class UserLogin(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str
+    # Also sent as a cookie, but a page on another site cannot read that
+    # cookie, so the token travels in the body too.
+    csrf_token: str
+
+
+class CsrfResponse(BaseModel):
+    csrf_token: str
 
 class UserResponse(BaseModel):
     id: int

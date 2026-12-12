@@ -285,6 +285,9 @@ const RichTextEditor = ({ loadedContent }: RichTextEditorProps) => {
   };
 
   const editor = useEditor({
+    // The editor only ever runs in the browser, so it is created after mount
+    // instead of during the server render, where it cannot build a view.
+    immediatelyRender: false,
     extensions: [
       // StarterKit already bundles underline, links, undo/redo and a trailing node.
       StarterKit.configure({
