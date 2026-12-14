@@ -88,7 +88,6 @@ const Hero = ({ initialProfile = null }: HeroProps) => {
   const cardsY = useTransform(scrollYProgress, [0, 1], [0, -120]);
   const cardsRotate = useTransform(scrollYProgress, [0, 1], [0, -4]);
   const orbitY = useTransform(scrollYProgress, [0, 1], [0, -180]);
-  const cueOpacity = useTransform(scrollYProgress, [0, 0.12], [1, 0]);
 
   // Mouse parallax: orbit layer drifts with the cursor, cards counter-drift.
   const mouseX = useMotionValue(0);
@@ -333,22 +332,6 @@ const Hero = ({ initialProfile = null }: HeroProps) => {
         {/* Headline + subhead + CTAs + stats live below the name, outside the
             h1's parallax wrapper so the grid row height stays stable. */}
       </div>
-
-      {/* Scroll cue: fades out as soon as the page starts moving */}
-      <motion.div
-        style={reduceMotion ? undefined : { opacity: cueOpacity }}
-        className="absolute bottom-7 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2.5 md:flex"
-        {...fadeUp(1.3)}
-      >
-        <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-zinc-400">Scroll</span>
-        <span className="relative block h-11 w-px overflow-hidden bg-zinc-200">
-          <motion.span
-            className="absolute left-0 top-0 block h-3 w-px bg-zinc-500"
-            animate={reduceMotion ? undefined : { y: [-12, 44] }}
-            transition={{ duration: 1.5, repeat: Infinity, ease: EASE_OUT, repeatDelay: 0.5 }}
-          />
-        </span>
-      </motion.div>
     </section>
   );
 };

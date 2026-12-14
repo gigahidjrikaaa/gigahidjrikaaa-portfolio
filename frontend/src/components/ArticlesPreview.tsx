@@ -6,6 +6,7 @@ import { apiService, BlogPostResponse } from "@/services/api";
 import LoadingAnimation from "@/components/ui/LoadingAnimation";
 import ErrorState from "@/components/ui/ErrorState";
 import { useApiData } from "@/hooks/useApiData";
+import { postExcerpt } from "@/lib/blogContent";
 import { ArrowUpRight, Newspaper } from "lucide-react";
 
 const copy = {
@@ -139,9 +140,9 @@ export default function ArticlesPreview() {
                     <h3 className="mt-3 text-2xl font-semibold tracking-tight text-gray-900">
                       {post.title}
                     </h3>
-                    {post.excerpt ? (
+                    {postExcerpt(post) ? (
                       <p className="mt-3 text-sm leading-relaxed text-gray-600 line-clamp-3">
-                        {post.excerpt}
+                        {postExcerpt(post)}
                       </p>
                     ) : null}
                     <span className="mt-auto inline-flex items-center gap-1.5 pt-6 text-sm font-semibold text-gray-900">
@@ -207,9 +208,9 @@ export default function ArticlesPreview() {
                       <h3 className="mt-2.5 text-lg font-semibold leading-snug tracking-tight text-gray-900 transition-colors group-hover:text-zinc-600">
                         {post.title}
                       </h3>
-                      {post.excerpt ? (
+                      {postExcerpt(post) ? (
                         <p className="mt-2 text-sm leading-relaxed text-gray-600 line-clamp-2">
-                          {post.excerpt}
+                          {postExcerpt(post)}
                         </p>
                       ) : null}
                     </span>

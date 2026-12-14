@@ -20,6 +20,16 @@ export function stripHtml(html?: string | null): string {
   return (html || "").replace(/<[^>]*>/g, " ");
 }
 
+/**
+ * The excerpt to show under a title. A few posts were saved with the title
+ * pasted into the excerpt, which reads as a repeated headline, so those get none.
+ */
+export function postExcerpt(post: { title?: string | null; excerpt?: string | null }): string {
+  const excerpt = (post.excerpt || "").trim();
+  if (!excerpt) return "";
+  return excerpt.toLowerCase() === (post.title || "").trim().toLowerCase() ? "" : excerpt;
+}
+
 export function countWords(text: string): number {
   const words = text.split(/\s+/).filter(Boolean);
   return words.length;

@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { BlogPostResponse } from "@/services/api";
 import { ArrowUpRight, ExternalLink, Newspaper } from "lucide-react";
 import { EASE_OUT } from "@/lib/motion";
-import { formatPostDate, parseList } from "@/lib/blogContent";
+import { formatPostDate, parseList, postExcerpt } from "@/lib/blogContent";
 
 /** Branded stand-in for posts without a cover: faint orbit rings + icon. */
 const CoverPlaceholder = () => (
@@ -95,9 +95,9 @@ const CardBody = ({ post, preview }: Pick<BlogCardProps, "post" | "preview">) =>
         >
           {post.title}
         </h3>
-        {post.excerpt && (
+        {postExcerpt(post) && (
           <p data-preview-field="excerpt" className="mt-3 text-sm text-gray-600 line-clamp-3">
-            {post.excerpt}
+            {postExcerpt(post)}
           </p>
         )}
 

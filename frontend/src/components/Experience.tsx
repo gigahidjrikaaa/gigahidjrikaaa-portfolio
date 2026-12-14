@@ -20,8 +20,20 @@ function descriptionPreview(raw: string, maxLen = 160): string {
     .replace(/^\s*[-*•]\s+/gm, '')
     .replace(/\*\*/g, '')
     .replace(/\n+/g, ' ')
+    // The API can return entities ("&amp;"); they must not reach the page as text.
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
-  return clean.length > maxLen ? clean.slice(0, maxLen).trimEnd() + '…' : clean;
+  if (clean.length <= maxLen) return clean;
+  // Cut at a word boundary so the preview never ends mid-word.
+  const cut = clean.slice(0, maxLen);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${cut.slice(0, lastSpace > maxLen * 0.6 ? lastSpace : maxLen).trimEnd()}…`;
 }
 
 const Experience = () => {

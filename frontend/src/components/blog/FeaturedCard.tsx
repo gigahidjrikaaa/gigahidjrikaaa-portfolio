@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { BlogPostResponse } from "@/services/api";
-import { formatPostDate } from "@/lib/blogContent";
+import { formatPostDate, postExcerpt } from "@/lib/blogContent";
 
 interface FeaturedCardProps {
   post: BlogPostResponse;
@@ -56,12 +56,12 @@ const FeaturedCard = ({ post, preview = false }: FeaturedCardProps) => {
         >
           {post.title}
         </h2>
-        {post.excerpt ? (
+        {postExcerpt(post) ? (
           <p
             data-preview-field="excerpt"
             className="mt-3 text-[15px] leading-relaxed text-gray-600 line-clamp-3"
           >
-            {post.excerpt}
+            {postExcerpt(post)}
           </p>
         ) : null}
         <div className="mt-6 flex items-center gap-2 text-xs text-gray-500">
