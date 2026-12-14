@@ -1,17 +1,24 @@
 "use client";
-import { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Checkbox } from '@/components/ui/checkbox';
-import AdminModal from '@/components/admin/AdminModal';
-import ImageMediaField from '@/components/admin/ImageMediaField';
-import { useToast } from '@/components/ui/toast';
-import { ProjectBase, ProjectResponse } from '@/services/api';
-import ImportFromUrl from '@/components/admin/ImportFromUrl';
-import { openMediaLibrary } from '@/lib/cloudinaryWidget';
-import { openGoogleDrivePicker } from '@/lib/googleDrivePicker';
+import { useState, useEffect } from "react";
+import { Loader2 } from "lucide-react";
+import AdminModal from "@/components/admin/AdminModal";
+import ImageMediaField from "@/components/admin/ImageMediaField";
+import AdminField from "@/components/admin/form/AdminField";
+import FormSection from "@/components/admin/form/FormSection";
+import ToggleRow from "@/components/admin/form/ToggleRow";
+import {
+  inputClass,
+  textareaClass,
+  selectClass,
+  invalidClass,
+} from "@/components/admin/form/styles";
+import { useConfirm } from "@/components/admin/ConfirmProvider";
+import { cn } from "@/lib/utils";
+import { useToast } from "@/components/ui/toast";
+import { ProjectBase, ProjectResponse } from "@/services/api";
+import ImportFromUrl from "@/components/admin/ImportFromUrl";
+import { openMediaLibrary } from "@/lib/cloudinaryWidget";
+import { openGoogleDrivePicker } from "@/lib/googleDrivePicker";
 
 type ProjectImageDraft = {
   id?: number;
@@ -24,48 +31,62 @@ type ProjectImageDraft = {
 interface ProjectFormProps {
   project?: ProjectResponse | null;
   images?: ProjectImageDraft[];
-  onSave: (project: ProjectBase, images: ProjectImageDraft[]) => void;
+  onSave: (project: ProjectBase, images: ProjectImageDraft[]) => void | Promise<void>;
   onCancel: () => void;
 }
 
 const roleOptions = [
-  'Full-Stack Developer',
-  'Frontend Developer',
-  'Backend Developer',
-  'UI/UX Designer',
-  'Product Designer',
-  'AI Engineer',
-  'Tech Lead',
-  'Other',
+  "Full-Stack Developer",
+  "Frontend Developer",
+  "Backend Developer",
+  "UI/UX Designer",
+  "Product Designer",
+  "AI Engineer",
+  "Tech Lead",
+  "Other",
 ];
+
+const FORM_SECTIONS = [
+  { id: "project-basics", label: "Basics" },
+  { id: "project-links", label: "Links" },
+  { id: "project-work", label: "The work" },
+  { id: "project-images", label: "Images" },
+  { id: "project-visibility", label: "Visibility" },
+];
+
+const secondaryButtonClass =
+  "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-slate-400";
 
 const ProjectForm: React.FC<ProjectFormProps> = ({ project, images = [], onSave, onCancel }) => {
   const teamSizeOptions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20];
   const { toast } = useToast();
+  const confirmDialog = useConfirm();
   const [formData, setFormData] = useState<ProjectBase>({
-    title: '',
-    tagline: '',
-    description: '',
-    github_url: '',
-    live_url: '',
-    case_study_url: '',
-    role: '',
+    title: "",
+    tagline: "",
+    description: "",
+    github_url: "",
+    live_url: "",
+    case_study_url: "",
+    role: "",
     team_size: 0,
-    challenges: '',
-    solutions: '',
-    impact: '',
-    image_url: '',
-    thumbnail_url: '',
-    ui_image_url: '',
+    challenges: "",
+    solutions: "",
+    impact: "",
+    image_url: "",
+    thumbnail_url: "",
+    ui_image_url: "",
     is_featured: false,
     is_active: false,
     display_order: 0,
   });
-  const [rolePreset, setRolePreset] = useState('');
-  const [roleCustom, setRoleCustom] = useState('');
+  const [rolePreset, setRolePreset] = useState("");
+  const [roleCustom, setRoleCustom] = useState("");
   const [projectImages, setProjectImages] = useState<ProjectImageDraft[]>(images);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "";
   const cloudApiKey = process.env.NEXT_PUBLIC_CLOUDINARY_API_KEY || "";
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
@@ -73,28 +94,28 @@ const ProjectForm: React.FC<ProjectFormProps> = ({ project, images = [], onSave,
 
   useEffect(() => {
     if (project) {
-      const preset = roleOptions.includes(project.role) ? project.role : 'Other';
+      const preset = roleOptions.includes(project.role) ? project.role : "Other";
       setFormData({
-        title: project.title || '',
-        tagline: project.tagline || '',
-        description: project.description || '',
-        github_url: project.github_url || '',
-        live_url: project.live_url || '',
-        case_study_url: project.case_study_url || '',
-        role: project.role || '',
+        title: project.title || "",
+        tagline: project.tagline || "",
+        description: project.description || "",
+        github_url: project.github_url || "",
+        live_url: project.live_url || "",
+        case_study_url: project.case_study_url || "",
+        role: project.role || "",
         team_size: project.team_size || 0,
-        challenges: project.challenges || '',
-        solutions: project.solutions || '',
-        impact: project.impact || '',
-        image_url: project.image_url || '',
-        thumbnail_url: project.thumbnail_url || '',
-        ui_image_url: project.ui_image_url || '',
+        challenges: project.challenges || "",
+        solutions: project.solutions || "",
+        impact: project.impact || "",
+        image_url: project.image_url || "",
+        thumbnail_url: project.thumbnail_url || "",
+        ui_image_url: project.ui_image_url || "",
         is_featured: project.is_featured || false,
         is_active: project.is_active || false,
         display_order: project.display_order || 0,
       });
       setRolePreset(preset);
-      setRoleCustom(preset === 'Other' ? (project.role || '') : '');
+      setRoleCustom(preset === "Other" ? project.role || "" : "");
       setFieldErrors({});
     }
   }, [project]);
@@ -103,77 +124,72 @@ const ProjectForm: React.FC<ProjectFormProps> = ({ project, images = [], onSave,
     setProjectImages(images);
   }, [images]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { id, value, type } = e.target;
-    setFormData((prev: ProjectBase) => ({
-      ...prev,
-      [id]: type === 'number' ? Number(value) : value,
-    }));
-    if (fieldErrors[id]) {
-      setFieldErrors((prev) => {
-        const next = { ...prev };
-        delete next[id];
-        return next;
-      });
-    }
-  };
-
-  const hasError = (field: string) => Boolean(fieldErrors[field]);
-
   const clearError = (field: string) => {
-    if (!fieldErrors[field]) return;
     setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
       const next = { ...prev };
       delete next[field];
       return next;
     });
   };
 
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { id, value, type } = e.target;
+    setDirty(true);
+    setFormData((prev: ProjectBase) => ({
+      ...prev,
+      [id]: type === "number" ? Number(value) : value,
+    }));
+    clearError(id);
+  };
+
   const getMissingRequiredFields = () => {
     const missing: string[] = [];
 
-    if (!formData.title.trim()) missing.push('title');
-    if (!formData.tagline.trim()) missing.push('tagline');
-    if (!formData.description.trim()) missing.push('description');
-    if (!formData.github_url.trim()) missing.push('github_url');
+    if (!formData.title.trim()) missing.push("title");
+    if (!formData.tagline.trim()) missing.push("tagline");
+    if (!formData.description.trim()) missing.push("description");
+    if (!formData.github_url.trim()) missing.push("github_url");
 
-    if (rolePreset === 'Other') {
+    if (rolePreset === "Other") {
       if (!roleCustom.trim()) {
-        missing.push('role_custom');
+        missing.push("role_custom");
       }
     } else if (!formData.role.trim()) {
-      missing.push('role');
+      missing.push("role");
     }
 
-    if (!formData.team_size || formData.team_size <= 0) missing.push('team_size');
-    if (!formData.challenges.trim()) missing.push('challenges');
-    if (!formData.solutions.trim()) missing.push('solutions');
-    if (!formData.impact.trim()) missing.push('impact');
+    if (!formData.team_size || formData.team_size <= 0) missing.push("team_size");
+    if (!formData.challenges.trim()) missing.push("challenges");
+    if (!formData.solutions.trim()) missing.push("solutions");
+    if (!formData.impact.trim()) missing.push("impact");
 
     return missing;
   };
 
   const requiredFieldLabels: Record<string, string> = {
-    title: 'Title',
-    tagline: 'Tagline',
-    description: 'Description',
-    github_url: 'GitHub URL',
-    role: 'Role',
-    role_custom: 'Custom Role',
-    team_size: 'Team Size',
-    challenges: 'Challenges',
-    solutions: 'Solutions',
-    impact: 'Impact',
+    title: "Title",
+    tagline: "Tagline",
+    description: "Description",
+    github_url: "GitHub URL",
+    role: "Role",
+    role_custom: "Custom role",
+    team_size: "Team size",
+    challenges: "Challenges",
+    solutions: "Solutions",
+    impact: "Impact",
   };
 
-  const handleCheckboxChange = (checked: boolean) => {
+  const handleFeaturedToggle = (checked: boolean) => {
+    setDirty(true);
     setFormData((prev: ProjectBase) => ({
       ...prev,
       is_featured: checked,
     }));
   };
 
-  const handleActiveCheckboxChange = (checked: boolean) => {
+  const handleActiveToggle = (checked: boolean) => {
+    setDirty(true);
     setFormData((prev: ProjectBase) => ({
       ...prev,
       is_active: checked,
@@ -181,15 +197,16 @@ const ProjectForm: React.FC<ProjectFormProps> = ({ project, images = [], onSave,
   };
 
   const handleRolePresetChange = (value: string) => {
+    setDirty(true);
     setRolePreset(value);
-    if (value !== 'Other') {
+    if (value !== "Other") {
       setFormData((prev) => ({ ...prev, role: value }));
-      setRoleCustom('');
-      clearError('role');
-      clearError('role_custom');
+      setRoleCustom("");
+      clearError("role");
+      clearError("role_custom");
     } else {
       setFormData((prev) => ({ ...prev, role: roleCustom }));
-      clearError('role');
+      clearError("role");
     }
   };
 
@@ -216,37 +233,44 @@ const ProjectForm: React.FC<ProjectFormProps> = ({ project, images = [], onSave,
   };
 
   const handleRoleCustomChange = (value: string) => {
+    setDirty(true);
     setRoleCustom(value);
     setFormData((prev) => ({ ...prev, role: value }));
-    clearError('role_custom');
+    clearError("role_custom");
   };
 
   const handleTeamSizeChange = (value: number) => {
+    setDirty(true);
     setFormData((prev) => ({ ...prev, team_size: value }));
-    clearError('team_size');
+    clearError("team_size");
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
 
     const missingFields = getMissingRequiredFields();
 
     if (missingFields.length > 0) {
-      const nextErrors = missingFields.reduce<Record<string, string>>((acc, field) => {
-        acc[field] = 'This field is required.';
-        return acc;
-      }, {});
-      setFieldErrors(nextErrors);
+      setFieldErrors(
+        missingFields.reduce<Record<string, string>>((acc, field) => {
+          acc[field] = `${requiredFieldLabels[field] ?? field} is required.`;
+          return acc;
+        }, {})
+      );
 
       toast({
-        title: 'Missing required fields',
-        description: 'Please complete the highlighted project fields before saving.',
-        variant: 'error',
+        title: `${missingFields.length} ${missingFields.length === 1 ? "field needs" : "fields need"} attention`,
+        description: `Please complete: ${missingFields
+          .map((field) => requiredFieldLabels[field] ?? field)
+          .join(", ")}.`,
+        variant: "error",
       });
 
       const firstMissing = missingFields[0];
       requestAnimationFrame(() => {
-        const target = document.getElementById(firstMissing === 'role_custom' ? 'role_custom' : firstMissing);
+        const target = document.getElementById(firstMissing);
+        target?.scrollIntoView({ behavior: "smooth", block: "center" });
         target?.focus();
       });
 
@@ -255,31 +279,55 @@ const ProjectForm: React.FC<ProjectFormProps> = ({ project, images = [], onSave,
 
     setFieldErrors({});
 
+    const emptyImageIndex = projectImages.findIndex((image) => !image.url.trim());
+    if (emptyImageIndex !== -1) {
+      toast({
+        title: "Gallery image needs a URL",
+        description: `Gallery image ${emptyImageIndex + 1} has no image yet. Upload or pick one, or remove the row.`,
+        variant: "error",
+      });
+      requestAnimationFrame(() => {
+        const target = document.getElementById(`gallery-image-${emptyImageIndex}`);
+        target?.scrollIntoView({ behavior: "smooth", block: "center" });
+        target?.focus();
+      });
+      return;
+    }
+
     const normalizedImages = projectImages.map((image, index) => ({
       ...image,
       display_order: image.display_order ?? index,
     }));
-    onSave(formData, normalizedImages);
+    setIsSaving(true);
+    try {
+      await onSave(formData, normalizedImages);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const updateImageField = (index: number, key: keyof ProjectImageDraft, value: string | number) => {
+    setDirty(true);
     setProjectImages((prev) =>
       prev.map((image, idx) => (idx === index ? { ...image, [key]: value } : image))
     );
   };
 
   const addImage = () => {
-    setProjectImages((prev) => ([
+    setDirty(true);
+    setProjectImages((prev) => [
       ...prev,
-      { url: '', kind: 'gallery', caption: '', display_order: prev.length },
-    ]));
+      { url: "", kind: "gallery", caption: "", display_order: prev.length },
+    ]);
   };
 
   const removeImage = (index: number) => {
+    setDirty(true);
     setProjectImages((prev) => prev.filter((_, idx) => idx !== index));
   };
 
   const moveImage = (index: number, direction: -1 | 1) => {
+    setDirty(true);
     setProjectImages((prev) => {
       const next = [...prev];
       const targetIndex = index + direction;
@@ -295,6 +343,7 @@ const ProjectForm: React.FC<ProjectFormProps> = ({ project, images = [], onSave,
 
   const handleDrop = (index: number) => {
     if (dragIndex === null || dragIndex === index) return;
+    setDirty(true);
     setProjectImages((prev) => {
       const next = [...prev];
       const [moved] = next.splice(dragIndex, 1);
@@ -306,7 +355,11 @@ const ProjectForm: React.FC<ProjectFormProps> = ({ project, images = [], onSave,
 
   const openGalleryPicker = async () => {
     if (!cloudName || !cloudApiKey) {
-      alert("Cloudinary Media Library is not configured. Set NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME and NEXT_PUBLIC_CLOUDINARY_API_KEY.");
+      toast({
+        title: "Cloudinary not connected",
+        description: "Set NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME and NEXT_PUBLIC_CLOUDINARY_API_KEY.",
+        variant: "error",
+      });
       return;
     }
     await openMediaLibrary(
@@ -316,6 +369,7 @@ const ProjectForm: React.FC<ProjectFormProps> = ({ project, images = [], onSave,
         multiple: true,
       },
       (assets) => {
+        setDirty(true);
         const mapped = assets.map((asset) => ({
           url: asset.secure_url || asset.url || "",
           caption: "",
@@ -327,350 +381,508 @@ const ProjectForm: React.FC<ProjectFormProps> = ({ project, images = [], onSave,
     );
   };
 
+  const handleCancel = async () => {
+    if (dirty) {
+      const discard = await confirmDialog({
+        title: "Discard these changes?",
+        description: "What you entered in this form has not been saved.",
+        confirmLabel: "Discard",
+      });
+      if (!discard) return;
+    }
+    onCancel();
+  };
+
   return (
     <AdminModal
-      title={project ? 'Edit Project' : 'Add New Project'}
-      description="Prioritize clarity and keep the key links up to date."
+      title={project ? "Edit project" : "Add project"}
+      description="Keep the key links current. Entries appear on the projects page in the order set on the list page."
       onClose={onCancel}
-    >
-      <ImportFromUrl
-        contentType="project"
-        onImport={(d) => setFormData((prev) => ({
-          ...prev,
-          title: (d.title as string) || prev.title,
-          tagline: (d.tagline as string) || prev.tagline,
-          description: (d.description as string) || prev.description,
-          github_url: (d.github_url as string) || prev.github_url,
-          live_url: (d.live_url as string) || prev.live_url,
-          role: (d.role as string) || prev.role,
-          challenges: (d.challenges as string) || prev.challenges,
-          solutions: (d.solutions as string) || prev.solutions,
-          impact: (d.impact as string) || prev.impact,
-        }))}
-        className="mb-2"
-      />
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
-          {Object.keys(fieldErrors).length > 0 ? (
-            <div className="md:col-span-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-              <p className="font-semibold">Please complete these required fields:</p>
-              <p className="mt-1">
-                {Object.keys(fieldErrors)
-                  .map((field) => requiredFieldLabels[field] ?? field)
-                  .join(', ')}
-              </p>
-            </div>
-          ) : null}
-
-          <div>
-            <Label htmlFor="title" className="text-gray-700">Title *</Label>
-            <Input
-              id="title"
-              value={formData.title}
-              onChange={handleChange}
-              required
-              aria-invalid={hasError('title')}
-              className="mt-1"
-              placeholder="e.g., AI Portfolio Builder"
-            />
-            {hasError('title') ? <p className="mt-1 text-xs text-red-600">Title is required.</p> : null}
-          </div>
-          <div>
-            <Label htmlFor="tagline" className="text-gray-700">Tagline *</Label>
-            <Input
-              id="tagline"
-              value={formData.tagline}
-              onChange={handleChange}
-              required
-              aria-invalid={hasError('tagline')}
-              className="mt-1"
-              placeholder="One-line summary of the project"
-            />
-            {hasError('tagline') ? <p className="mt-1 text-xs text-red-600">Tagline is required.</p> : null}
-          </div>
-          <div className="md:col-span-2">
-            <Label htmlFor="description" className="text-gray-700">Description *</Label>
-            <Textarea
-              id="description"
-              value={formData.description}
-              onChange={handleChange}
-              required
-              aria-invalid={hasError('description')}
-              rows={4}
-              className="mt-1"
-              placeholder="Describe the project goals, scope, and outcome"
-            />
-            {hasError('description') ? <p className="mt-1 text-xs text-red-600">Description is required.</p> : null}
-          </div>
-          <div>
-            <Label htmlFor="github_url" className="text-gray-700">GitHub URL *</Label>
-            <Input
-              id="github_url"
-              type="url"
-              value={formData.github_url}
-              onChange={handleChange}
-              required
-              aria-invalid={hasError('github_url')}
-              className="mt-1"
-              placeholder="https://github.com/username/repo"
-            />
-            {hasError('github_url') ? <p className="mt-1 text-xs text-red-600">GitHub URL is required.</p> : null}
-          </div>
-          <div>
-            <Label htmlFor="live_url" className="text-gray-700">Live URL (Optional)</Label>
-            <Input
-              id="live_url"
-              type="url"
-              value={formData.live_url || ''}
-              onChange={handleChange}
-              className="mt-1"
-              placeholder="https://project-demo.com"
-            />
-          </div>
-          <div>
-            <Label htmlFor="case_study_url" className="text-gray-700">Case Study URL (Optional)</Label>
-            <Input
-              id="case_study_url"
-              type="url"
-              value={formData.case_study_url || ''}
-              onChange={handleChange}
-              className="mt-1"
-              placeholder="https://yourdomain.com/case-study"
-            />
-          </div>
-          <div>
-            <Label htmlFor="role" className="text-gray-700">Role *</Label>
-            <select
-              id="role"
-              value={rolePreset || 'Other'}
-              onChange={(e) => handleRolePresetChange(e.target.value)}
-              className={`mt-1 w-full rounded-md border px-3 py-2 text-sm ${
-                hasError('role') ? 'border-red-400 bg-red-50' : 'border-gray-200'
-              }`}
-              aria-invalid={hasError('role')}
-              required
-            >
-              {roleOptions.map((option) => (
-                <option key={option} value={option}>{option}</option>
-              ))}
-            </select>
-            {rolePreset === 'Other' && (
-              <Input
-                id="role_custom"
-                value={roleCustom}
-                onChange={(e) => handleRoleCustomChange(e.target.value)}
-                placeholder="e.g., Full-Stack Developer"
-                className="mt-2"
-                aria-invalid={hasError('role_custom')}
-                required
-              />
-            )}
-            {hasError('role') ? <p className="mt-1 text-xs text-red-600">Role is required.</p> : null}
-            {hasError('role_custom') ? <p className="mt-1 text-xs text-red-600">Custom role is required.</p> : null}
-          </div>
-          <div>
-            <Label htmlFor="team_size" className="text-gray-700">Team Size *</Label>
-            <select
-              id="team_size"
-              value={formData.team_size}
-              onChange={(e) => handleTeamSizeChange(Number(e.target.value))}
-              className={`mt-1 w-full rounded-md border px-3 py-2 text-sm ${
-                hasError('team_size') ? 'border-red-400 bg-red-50' : 'border-gray-200'
-              }`}
-              aria-invalid={hasError('team_size')}
-              required
-            >
-              <option value="">Select team size</option>
-              {teamSizeOptions.map((size) => (
-                <option key={size} value={size}>{size}</option>
-              ))}
-            </select>
-            {hasError('team_size') ? <p className="mt-1 text-xs text-red-600">Team size is required.</p> : null}
-          </div>
-          <div className="md:col-span-2">
-            <Label htmlFor="challenges" className="text-gray-700">Challenges *</Label>
-            <Textarea
-              id="challenges"
-              value={formData.challenges}
-              onChange={handleChange}
-              required
-              aria-invalid={hasError('challenges')}
-              rows={3}
-              className="mt-1"
-              placeholder="Key technical or product challenges"
-            />
-            {hasError('challenges') ? <p className="mt-1 text-xs text-red-600">Challenges are required.</p> : null}
-          </div>
-          <div className="md:col-span-2">
-            <Label htmlFor="solutions" className="text-gray-700">Solutions *</Label>
-            <Textarea
-              id="solutions"
-              value={formData.solutions}
-              onChange={handleChange}
-              required
-              aria-invalid={hasError('solutions')}
-              rows={3}
-              className="mt-1"
-              placeholder="How you solved them"
-            />
-            {hasError('solutions') ? <p className="mt-1 text-xs text-red-600">Solutions are required.</p> : null}
-          </div>
-          <div className="md:col-span-2">
-            <Label htmlFor="impact" className="text-gray-700">Impact *</Label>
-            <Textarea
-              id="impact"
-              value={formData.impact}
-              onChange={handleChange}
-              required
-              aria-invalid={hasError('impact')}
-              rows={3}
-              className="mt-1"
-              placeholder="Quantify outcomes (users, revenue, performance)"
-            />
-            {hasError('impact') ? <p className="mt-1 text-xs text-red-600">Impact is required.</p> : null}
-          </div>
-          <ImageMediaField
-            id="image_url"
-            label="Image URL (Optional)"
-            value={formData.image_url || ''}
-            onChange={(nextValue) => setFormData((prev) => ({ ...prev, image_url: nextValue }))}
-            previewAlt="Project"
-            uploadFolder="projects"
-            previewWidth={640}
-            previewHeight={240}
-            previewImageClassName="h-24 w-full rounded-md object-cover"
-            previewContainerClassName="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-3"
-            previewHint="Wide screenshots usually look best."
-          />
-          <ImageMediaField
-            id="thumbnail_url"
-            label="Thumbnail URL (Optional)"
-            value={formData.thumbnail_url || ''}
-            onChange={(nextValue) => setFormData((prev) => ({ ...prev, thumbnail_url: nextValue }))}
-            previewAlt="Thumbnail"
-            uploadFolder="projects"
-            previewWidth={640}
-            previewHeight={240}
-            previewImageClassName="h-24 w-full rounded-md object-cover"
-            previewContainerClassName="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-3"
-            previewHint="Keep enough contrast for smaller card sizes."
-          />
-          <ImageMediaField
-            id="ui_image_url"
-            label="UI Image URL (Optional)"
-            value={formData.ui_image_url || ''}
-            onChange={(nextValue) => setFormData((prev) => ({ ...prev, ui_image_url: nextValue }))}
-            previewAlt="UI preview"
-            uploadFolder="projects"
-            previewWidth={640}
-            previewHeight={240}
-            previewImageClassName="h-24 w-full rounded-md object-cover"
-            previewContainerClassName="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-3"
-            previewHint="Use interface-focused images for this field."
-          />
-          <div className="md:col-span-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-gray-700">Project Gallery Images</Label>
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={addImage}>Add Image</Button>
-                <Button type="button" variant="outline" onClick={openGalleryPicker}>Pick from Cloudinary</Button>
-                <Button type="button" variant="outline" onClick={() => openGooglePicker((url) => {
-                  setProjectImages((prev) => [...prev, { url, kind: 'gallery', caption: '', display_order: prev.length }]);
-                })}>Pick from Google Drive</Button>
-              </div>
-            </div>
-            {projectImages.length === 0 ? (
-              <p className="text-sm text-gray-500 mt-2">No gallery images yet.</p>
+      size="xl"
+      sections={FORM_SECTIONS}
+      dirty={dirty && !isSaving}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={handleCancel}
+            disabled={isSaving}
+            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:text-slate-900 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="project-form"
+            disabled={isSaving}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isSaving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                Saving...
+              </>
             ) : (
-              <div className="mt-4 space-y-4">
-                {projectImages.map((image, index) => (
-                  <div
-                    key={`${image.id ?? index}`}
-                    className="grid grid-cols-1 md:grid-cols-5 gap-3 border rounded-lg p-3"
-                    draggable
-                    onDragStart={() => handleDragStart(index)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => handleDrop(index)}
+              "Save project"
+            )}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-8">
+        <ImportFromUrl
+          contentType="project"
+          onImport={(d) => {
+            setDirty(true);
+            setFormData((prev) => ({
+              ...prev,
+              title: (d.title as string) || prev.title,
+              tagline: (d.tagline as string) || prev.tagline,
+              description: (d.description as string) || prev.description,
+              github_url: (d.github_url as string) || prev.github_url,
+              live_url: (d.live_url as string) || prev.live_url,
+              role: (d.role as string) || prev.role,
+              challenges: (d.challenges as string) || prev.challenges,
+              solutions: (d.solutions as string) || prev.solutions,
+              impact: (d.impact as string) || prev.impact,
+            }));
+          }}
+        />
+
+        <form id="project-form" onSubmit={handleSubmit} noValidate className="space-y-8">
+          <FormSection id="project-basics" title="Basics">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+              <AdminField id="title" label="Title" required error={fieldErrors.title}>
+                {({ id, describedBy, invalid }) => (
+                  <input
+                    id={id}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    value={formData.title}
+                    onChange={handleChange}
+                    placeholder="e.g., AI Portfolio Builder"
+                    className={cn(inputClass, invalid && invalidClass)}
+                  />
+                )}
+              </AdminField>
+              <AdminField
+                id="tagline"
+                label="Tagline"
+                required
+                error={fieldErrors.tagline}
+                hint="One line that shows under the title on the projects page."
+              >
+                {({ id, describedBy, invalid }) => (
+                  <input
+                    id={id}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    value={formData.tagline}
+                    onChange={handleChange}
+                    placeholder="One-line summary of the project"
+                    className={cn(inputClass, invalid && invalidClass)}
+                  />
+                )}
+              </AdminField>
+              <AdminField id="description" label="Description" required error={fieldErrors.description} full>
+                {({ id, describedBy, invalid }) => (
+                  <textarea
+                    id={id}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    value={formData.description}
+                    onChange={handleChange}
+                    rows={4}
+                    placeholder="Describe the project goals, scope, and outcome"
+                    className={cn(textareaClass, invalid && invalidClass)}
+                  />
+                )}
+              </AdminField>
+              <AdminField
+                id="role"
+                label="Role"
+                required
+                error={rolePreset === "Other" ? undefined : fieldErrors.role}
+                hint="Pick your main role, or choose Other to write your own."
+              >
+                {({ id, describedBy, invalid }) => (
+                  <select
+                    id={id}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    value={rolePreset || "Other"}
+                    onChange={(e) => handleRolePresetChange(e.target.value)}
+                    className={cn(selectClass, invalid && invalidClass)}
                   >
-                    <div className="md:col-span-2">
-                      <ImageMediaField
-                        id={`image-url-${index}`}
-                        label="Image URL"
-                        value={image.url}
-                        onChange={(nextValue) => updateImageField(index, 'url', nextValue)}
-                        previewAlt={image.caption ?? 'Project image'}
-                        uploadFolder="projects/gallery"
-                        required
-                        buttonSize="sm"
-                        previewWidth={480}
-                        previewHeight={160}
-                        previewImageClassName="h-20 w-full rounded-md object-cover"
-                        previewContainerClassName="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-3"
-                        previewHint="Drag cards to reorder gallery images."
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor={`image-kind-${index}`} className="text-gray-700">Kind</Label>
-                      <select
-                        id={`image-kind-${index}`}
-                        value={image.kind || 'gallery'}
-                        onChange={(e) => updateImageField(index, 'kind', e.target.value)}
-                        className="mt-1 w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
-                      >
-                        <option value="gallery">Gallery</option>
-                        <option value="ui">UI</option>
-                        <option value="thumbnail">Thumbnail</option>
-                      </select>
-                    </div>
-                    <div>
-                      <Label htmlFor={`image-caption-${index}`} className="text-gray-700">Caption</Label>
-                      <Input
-                        id={`image-caption-${index}`}
-                        value={image.caption || ''}
-                        onChange={(e) => updateImageField(index, 'caption', e.target.value)}
-                        className="mt-1"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      <Label htmlFor={`image-order-${index}`} className="text-gray-700">Order</Label>
-                      <Input
-                        id={`image-order-${index}`}
-                        type="number"
-                        value={image.display_order ?? index}
-                        onChange={(e) => updateImageField(index, 'display_order', Number(e.target.value))}
-                        className="mt-1"
-                      />
-                      <div className="flex gap-2">
-                        <Button type="button" variant="outline" size="sm" onClick={() => moveImage(index, -1)}>Up</Button>
-                        <Button type="button" variant="outline" size="sm" onClick={() => moveImage(index, 1)}>Down</Button>
-                        <Button type="button" variant="destructive" size="sm" onClick={() => removeImage(index)}>Remove</Button>
+                    {roleOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </AdminField>
+              {rolePreset === "Other" && (
+                <AdminField id="role_custom" label="Custom role" required error={fieldErrors.role_custom}>
+                  {({ id, describedBy, invalid }) => (
+                    <input
+                      id={id}
+                      aria-describedby={describedBy}
+                      aria-invalid={invalid}
+                      value={roleCustom}
+                      onChange={(e) => handleRoleCustomChange(e.target.value)}
+                      placeholder="e.g., Full-Stack Developer"
+                      className={cn(inputClass, invalid && invalidClass)}
+                    />
+                  )}
+                </AdminField>
+              )}
+              <AdminField
+                id="team_size"
+                label="Team size"
+                required
+                error={fieldErrors.team_size}
+                hint="How many people worked on this project, including you."
+              >
+                {({ id, describedBy, invalid }) => (
+                  <select
+                    id={id}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    value={formData.team_size || ""}
+                    onChange={(e) => handleTeamSizeChange(Number(e.target.value))}
+                    className={cn(selectClass, invalid && invalidClass)}
+                  >
+                    <option value="">Select team size</option>
+                    {teamSizeOptions.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </AdminField>
+            </div>
+          </FormSection>
+
+          <FormSection id="project-links" title="Links">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+              <AdminField id="github_url" label="GitHub URL" required error={fieldErrors.github_url}>
+                {({ id, describedBy, invalid }) => (
+                  <input
+                    id={id}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    type="url"
+                    value={formData.github_url}
+                    onChange={handleChange}
+                    placeholder="https://github.com/username/repo"
+                    className={cn(inputClass, invalid && invalidClass)}
+                  />
+                )}
+              </AdminField>
+              <AdminField id="live_url" label="Live URL" optional>
+                {({ id, describedBy, invalid }) => (
+                  <input
+                    id={id}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    type="url"
+                    value={formData.live_url || ""}
+                    onChange={handleChange}
+                    placeholder="https://project-demo.com"
+                    className={cn(inputClass, invalid && invalidClass)}
+                  />
+                )}
+              </AdminField>
+              <AdminField id="case_study_url" label="Case study URL" optional>
+                {({ id, describedBy, invalid }) => (
+                  <input
+                    id={id}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    type="url"
+                    value={formData.case_study_url || ""}
+                    onChange={handleChange}
+                    placeholder="https://yourdomain.com/case-study"
+                    className={cn(inputClass, invalid && invalidClass)}
+                  />
+                )}
+              </AdminField>
+            </div>
+          </FormSection>
+
+          <FormSection
+            id="project-work"
+            title="The work"
+            description="What made this project hard, how you solved it, and what it achieved."
+          >
+            <div className="space-y-4">
+              <AdminField id="challenges" label="Challenges" required error={fieldErrors.challenges} full>
+                {({ id, describedBy, invalid }) => (
+                  <textarea
+                    id={id}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    value={formData.challenges}
+                    onChange={handleChange}
+                    rows={3}
+                    placeholder="Key technical or product challenges"
+                    className={cn(textareaClass, invalid && invalidClass)}
+                  />
+                )}
+              </AdminField>
+              <AdminField id="solutions" label="Solutions" required error={fieldErrors.solutions} full>
+                {({ id, describedBy, invalid }) => (
+                  <textarea
+                    id={id}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    value={formData.solutions}
+                    onChange={handleChange}
+                    rows={3}
+                    placeholder="How you solved them"
+                    className={cn(textareaClass, invalid && invalidClass)}
+                  />
+                )}
+              </AdminField>
+              <AdminField
+                id="impact"
+                label="Impact"
+                required
+                error={fieldErrors.impact}
+                hint="Quantify outcomes such as users, revenue, or performance."
+                full
+              >
+                {({ id, describedBy, invalid }) => (
+                  <textarea
+                    id={id}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    value={formData.impact}
+                    onChange={handleChange}
+                    rows={3}
+                    placeholder="Quantify outcomes (users, revenue, performance)"
+                    className={cn(textareaClass, invalid && invalidClass)}
+                  />
+                )}
+              </AdminField>
+            </div>
+          </FormSection>
+
+          <FormSection id="project-images" title="Images">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+              <AdminField id="image_url" label="Cover image" optional>
+                {({ id }) => (
+                  <ImageMediaField
+                    id={id}
+                    label=""
+                    value={formData.image_url || ""}
+                    onChange={(nextValue) => {
+                      setDirty(true);
+                      setFormData((prev) => ({ ...prev, image_url: nextValue }));
+                    }}
+                    previewAlt="Project"
+                    uploadFolder="projects"
+                    previewWidth={640}
+                    previewHeight={240}
+                    previewImageClassName="h-24 w-full rounded-md object-cover"
+                    previewHint="Wide screenshots usually look best."
+                  />
+                )}
+              </AdminField>
+              <AdminField id="thumbnail_url" label="Thumbnail" optional>
+                {({ id }) => (
+                  <ImageMediaField
+                    id={id}
+                    label=""
+                    value={formData.thumbnail_url || ""}
+                    onChange={(nextValue) => {
+                      setDirty(true);
+                      setFormData((prev) => ({ ...prev, thumbnail_url: nextValue }));
+                    }}
+                    previewAlt="Thumbnail"
+                    uploadFolder="projects"
+                    previewWidth={640}
+                    previewHeight={240}
+                    previewImageClassName="h-24 w-full rounded-md object-cover"
+                    previewHint="Keep enough contrast for smaller card sizes."
+                  />
+                )}
+              </AdminField>
+              <AdminField id="ui_image_url" label="UI screenshot" optional full>
+                {({ id }) => (
+                  <ImageMediaField
+                    id={id}
+                    label=""
+                    value={formData.ui_image_url || ""}
+                    onChange={(nextValue) => {
+                      setDirty(true);
+                      setFormData((prev) => ({ ...prev, ui_image_url: nextValue }));
+                    }}
+                    previewAlt="UI preview"
+                    uploadFolder="projects"
+                    previewWidth={640}
+                    previewHeight={240}
+                    previewImageClassName="h-24 w-full rounded-md object-cover"
+                    previewHint="Use interface-focused images for this field."
+                  />
+                )}
+              </AdminField>
+            </div>
+
+            <div className="mt-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-slate-700">Gallery images</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className={secondaryButtonClass} onClick={addImage}>
+                    Add image
+                  </button>
+                  <button type="button" className={secondaryButtonClass} onClick={openGalleryPicker}>
+                    Pick from Cloudinary
+                  </button>
+                  <button
+                    type="button"
+                    className={secondaryButtonClass}
+                    onClick={() =>
+                      openGooglePicker((url) => {
+                        setDirty(true);
+                        setProjectImages((prev) => [
+                          ...prev,
+                          { url, kind: "gallery", caption: "", display_order: prev.length },
+                        ]);
+                      })
+                    }
+                  >
+                    Pick from Google Drive
+                  </button>
+                </div>
+              </div>
+
+              {projectImages.length === 0 ? (
+                <p className="mt-2 text-sm text-slate-500">No gallery images yet.</p>
+              ) : (
+                <div className="mt-4 space-y-4">
+                  {projectImages.map((image, index) => (
+                    <div
+                      key={`${image.id ?? index}`}
+                      className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-3 md:grid-cols-5"
+                      draggable
+                      onDragStart={() => handleDragStart(index)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => handleDrop(index)}
+                    >
+                      <div className="md:col-span-2">
+                        <AdminField id={`gallery-image-${index}`} label="Image" required full>
+                          {({ id }) => (
+                            <ImageMediaField
+                              id={id}
+                              label=""
+                              value={image.url}
+                              onChange={(nextValue) => updateImageField(index, "url", nextValue)}
+                              previewAlt={image.caption ?? "Project image"}
+                              uploadFolder="projects/gallery"
+                              required
+                              buttonSize="sm"
+                              previewWidth={480}
+                              previewHeight={160}
+                              previewImageClassName="h-20 w-full rounded-md object-cover"
+                              previewHint="Drag cards to reorder gallery images."
+                            />
+                          )}
+                        </AdminField>
+                      </div>
+                      <AdminField id={`gallery-kind-${index}`} label="Kind" optional>
+                        {({ id, describedBy, invalid }) => (
+                          <select
+                            id={id}
+                            aria-describedby={describedBy}
+                            aria-invalid={invalid}
+                            value={image.kind || "gallery"}
+                            onChange={(e) => updateImageField(index, "kind", e.target.value)}
+                            className={cn(selectClass, invalid && invalidClass)}
+                          >
+                            <option value="gallery">Gallery</option>
+                            <option value="ui">UI</option>
+                            <option value="thumbnail">Thumbnail</option>
+                          </select>
+                        )}
+                      </AdminField>
+                      <AdminField id={`gallery-caption-${index}`} label="Caption" optional>
+                        {({ id, describedBy, invalid }) => (
+                          <input
+                            id={id}
+                            aria-describedby={describedBy}
+                            aria-invalid={invalid}
+                            value={image.caption || ""}
+                            onChange={(e) => updateImageField(index, "caption", e.target.value)}
+                            className={cn(inputClass, invalid && invalidClass)}
+                          />
+                        )}
+                      </AdminField>
+                      <div className="space-y-2">
+                        <AdminField id={`gallery-order-${index}`} label="Order" optional>
+                          {({ id, describedBy, invalid }) => (
+                            <input
+                              id={id}
+                              aria-describedby={describedBy}
+                              aria-invalid={invalid}
+                              type="number"
+                              value={image.display_order ?? index}
+                              onChange={(e) => updateImageField(index, "display_order", Number(e.target.value))}
+                              className={cn(inputClass, invalid && invalidClass)}
+                            />
+                          )}
+                        </AdminField>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            className={secondaryButtonClass}
+                            onClick={() => moveImage(index, -1)}
+                          >
+                            Up
+                          </button>
+                          <button
+                            type="button"
+                            className={secondaryButtonClass}
+                            onClick={() => moveImage(index, 1)}
+                          >
+                            Down
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeImage(index)}
+                            className="inline-flex h-9 items-center justify-center rounded-lg px-3 text-sm font-medium text-slate-500 transition hover:text-rose-600"
+                          >
+                            Remove
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="flex items-center space-x-2 md:col-span-2">
-            <Checkbox id="is_featured" checked={formData.is_featured} onCheckedChange={handleCheckboxChange} />
-            <Label htmlFor="is_featured" className="text-gray-700">Featured Project</Label>
-          </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </FormSection>
 
-          <div className="flex items-center space-x-2 md:col-span-2">
-            <Checkbox id="is_active" checked={formData.is_active ?? false} onCheckedChange={handleActiveCheckboxChange} />
-            <Label htmlFor="is_active" className="text-gray-700">
-              Currently working on this
-              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Active
-              </span>
-            </Label>
-          </div>
-
-          <div className="flex justify-end gap-4 mt-6 md:col-span-2">
-            <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-            <Button type="submit">Save Project</Button>
-          </div>
+          <FormSection id="project-visibility" title="Visibility">
+            <div className="space-y-3">
+              <ToggleRow
+                label="Featured project"
+                description="Highlights this project in featured sections of the site."
+                checked={formData.is_featured}
+                onChange={handleFeaturedToggle}
+              />
+              <ToggleRow
+                label="Active"
+                description="Shows this project on the public projects page."
+                checked={formData.is_active ?? false}
+                onChange={handleActiveToggle}
+              />
+            </div>
+          </FormSection>
         </form>
+      </div>
     </AdminModal>
   );
 };

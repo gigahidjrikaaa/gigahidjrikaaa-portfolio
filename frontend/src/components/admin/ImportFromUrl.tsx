@@ -171,7 +171,7 @@ export default function ImportFromUrl({ contentType, onImport, className = "" }:
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <Sparkles className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-          <span className="text-xs font-medium text-slate-500 uppercase tracking-wide">
+          <span className="text-sm font-semibold text-slate-700">
             {LABEL[contentType]}
           </span>
           {/* Platform badge — shown as soon as a URL is typed */}
@@ -183,7 +183,7 @@ export default function ImportFromUrl({ contentType, onImport, className = "" }:
             </span>
           )}
         </div>
-        <span className="text-xs text-slate-400 italic shrink-0">Powered by Z.AI</span>
+        <span className="text-xs text-slate-400 shrink-0">Powered by Z.AI</span>
       </div>
 
       {/* Login-walled warning (shown before import attempt) */}

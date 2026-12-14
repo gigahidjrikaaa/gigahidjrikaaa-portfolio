@@ -5,55 +5,60 @@ import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvid
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Plus, Edit, Trash2, Eye, UploadCloud, FileText, Download } from "lucide-react";
-import Tooltip from "@/components/ui/tooltip";
+import { Plus, Download, Search, RotateCw } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { adminApi, BlogPostResponse, BlogPostWritePayload, ScrapeResult } from "@/services/api";
 import { saveErrorDescription } from "@/lib/saveError";
+import { cn } from "@/lib/utils";
+import { selectClass } from "@/components/admin/form/styles";
 import BlogPostEditorModal from "@/components/admin/blog/editor/BlogPostEditorModal";
 import ImportPlatformModal from "@/components/admin/ImportPlatformModal";
-import LoadingAnimation from "@/components/ui/LoadingAnimation";
 
 const copy = {
   title: "Posts",
-  subtitle: "Create, edit, and publish your articles with complete control.",
-  add: "New Post",
+  subtitle: "Create, edit, and publish your articles.",
+  add: "New post",
   searchPlaceholder: "Search by title, slug, or tag",
-  empty: "No blog posts yet. Create the first one to get started.",
-  status: {
-    all: "All",
-    draft: "Drafts",
-    comingSoon: "Coming Soon",
+  emptyAll: "No blog posts yet. Create the first one to get started.",
+  emptyFiltered: "No posts match this search or filter.",
+  loadError: "Could not load posts. Check your connection and try again.",
+  statusOptions: {
+    all: "All statuses",
+    draft: "Draft",
+    comingSoon: "Coming soon",
     published: "Published",
   },
   quick: {
     publish: "Publish",
-    unpublish: "Move to Draft",
+    unpublish: "Unpublish",
   },
 };
 
 const statusLabelMap: Record<string, string> = {
   draft: "Draft",
-  coming_soon: "Coming Soon",
+  coming_soon: "Coming soon",
   published: "Published",
 };
 
-const statusBadgeClass = (status: string) => {
-  switch (status) {
-    case "published":
-      return "bg-emerald-100 text-emerald-700";
-    case "coming_soon":
-      return "bg-amber-100 text-amber-700";
-    default:
-      return "bg-slate-100 text-slate-600";
-  }
+const statusTextClass = (status: string) =>
+  status === "published" ? "text-emerald-700" : "text-slate-500";
+
+const formatDate = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 };
+
+const textActionClass =
+  "text-sm font-medium text-slate-600 transition hover:text-slate-900 disabled:opacity-50";
+const destructiveTextClass =
+  "text-sm font-medium text-rose-600 transition hover:text-rose-700 disabled:opacity-50";
 
 const BlogPostsManagement = () => {
   const [posts, setPosts] = useState<BlogPostResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [selected, setSelected] = useState<BlogPostResponse | null>(null);
@@ -64,16 +69,20 @@ const BlogPostsManagement = () => {
   const { toast } = useToast();
 
   const fetchPosts = async () => {
+    setLoadError(null);
     try {
       const data = await adminApi.getBlogPosts();
       setPosts(data);
+    } catch (error) {
+      console.error("Failed to fetch blog posts", error);
+      setLoadError(copy.loadError);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchPosts().catch((error) => console.error("Failed to fetch blog posts", error));
+    void fetchPosts();
   }, []);
 
   const categories = useMemo(() => {
@@ -91,6 +100,8 @@ const BlogPostsManagement = () => {
     return { draft, comingSoon, published, total: posts.length };
   }, [posts]);
 
+  const isFiltering = query.trim() !== "" || statusFilter !== "all" || categoryFilter !== "all";
+
   const filteredPosts = useMemo(() => {
     return posts.filter((post) => {
       const statusMatch = statusFilter === "all" || post.status === statusFilter;
@@ -102,6 +113,23 @@ const BlogPostsManagement = () => {
     });
   }, [posts, statusFilter, categoryFilter, query]);
 
+  const countLine = useMemo(() => {
+    if (stats.total === 0) return "";
+    const parts = [`${stats.published} published`];
+    if (stats.draft > 0) parts.push(`${stats.draft} ${stats.draft === 1 ? "draft" : "drafts"}`);
+    if (stats.comingSoon > 0) parts.push(`${stats.comingSoon} coming soon`);
+    const base = isFiltering
+      ? `${filteredPosts.length} of ${stats.total} ${stats.total === 1 ? "post" : "posts"} shown`
+      : `${stats.total} ${stats.total === 1 ? "post" : "posts"}`;
+    return `${base} · ${parts.join(", ")}`;
+  }, [stats, isFiltering, filteredPosts.length]);
+
+  const openNewPost = () => {
+    setSelected(null);
+    setImportedData(null);
+    setIsModalOpen(true);
+  };
+
   const toastForSave = (
     action: "created" | "updated",
     payload: BlogPostWritePayload,
@@ -111,7 +139,7 @@ const BlogPostsManagement = () => {
       if (payload.is_external) {
         toast({
           title: action === "created" ? "External article added" : "External article updated",
-          description: `\u201c${title}\u201d is published \u2014 clicking the card will open the original ${payload.external_source ?? "article"}.`,
+          description: `\u201c${title}\u201d is published; clicking the card will open the original ${payload.external_source ?? "article"}.`,
           variant: "success",
         });
       } else {
@@ -169,7 +197,7 @@ const BlogPostsManagement = () => {
     setIsModalOpen(false);
     setSelected(null);
     setImportedData(null);
-    fetchPosts().catch((error) => console.error("Failed to refresh blog posts", error));
+    void fetchPosts();
   };
 
   const confirmDialog = useConfirm();
@@ -223,187 +251,179 @@ const BlogPostsManagement = () => {
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
+            className="rounded-lg bg-white"
             onClick={() => setIsImportModalOpen(true)}
           >
-            <Download className="mr-2 h-4 w-4" />
+            <Download className="mr-2 h-4 w-4" aria-hidden />
             Import
           </Button>
           <Button
-            onClick={() => {
-              setSelected(null);
-              setImportedData(null);
-              setIsModalOpen(true);
-            }}
+            className="rounded-lg bg-slate-900 text-white hover:bg-slate-800"
+            onClick={openNewPost}
           >
-            <Plus className="mr-2 h-4 w-4" />
+            <Plus className="mr-2 h-4 w-4" aria-hidden />
             {copy.add}
           </Button>
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Total</p>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">{stats.total}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Drafts</p>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">{stats.draft}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Coming Soon</p>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">{stats.comingSoon}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Published</p>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">{stats.published}</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader className="space-y-4">
-          <CardTitle>Filters</CardTitle>
-          <div className="flex flex-wrap gap-3">
-            {[
-              { label: copy.status.all, value: "all" },
-              { label: copy.status.draft, value: "draft" },
-              { label: copy.status.comingSoon, value: "coming_soon" },
-              { label: copy.status.published, value: "published" },
-            ].map((item) => (
-              <Button
-                key={item.value}
-                type="button"
-                variant={statusFilter === item.value ? "default" : "outline"}
-                size="sm"
-                onClick={() => setStatusFilter(item.value)}
-              >
-                {item.label}
-              </Button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-3">
+      {/* Toolbar: search, status, category, count */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-3">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              aria-hidden
+            />
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={copy.searchPlaceholder}
-              className="w-full md:max-w-xs"
+              aria-label="Search posts"
+              className="pl-9"
             />
-            <select
-              className="h-10 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-600"
-              value={categoryFilter}
-              onChange={(event) => setCategoryFilter(event.target.value)}
-            >
-              <option value="all">All categories</option>
-              {categories.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
           </div>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <LoadingAnimation label="Loading posts…" size="sm" />
-          ) : filteredPosts.length === 0 ? (
-            <p className="text-center text-slate-500">{copy.empty}</p>
-          ) : (
-            <div className="space-y-4">
-              {filteredPosts.map((post) => (
-                <div
-                  key={post.id}
-                  className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 md:flex-row md:items-center md:justify-between"
-                >
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-semibold text-slate-900">{post.title}</h3>
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusBadgeClass(post.status)}`}>
-                        {statusLabelMap[post.status] ?? post.status}
-                      </span>
-                      {post.is_featured ? (
-                        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                          Featured
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="text-xs text-slate-500">/{post.slug}</p>
-                    <div className="flex flex-wrap gap-2 text-xs text-slate-500">
-                      {post.category ? (
-                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">
-                          {post.category}
-                        </span>
-                      ) : null}
-                      {post.reading_time_minutes != null ? (
-                        <span>{post.reading_time_minutes} min read{post.reading_time_overridden ? " (manual)" : ""}</span>
-                      ) : (
-                        <span className="text-slate-400">No reading time</span>
-                      )}
-                      <span>{post.view_count ?? 0} views</span>
-                      <span>{post.like_count ?? 0} likes</span>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {post.status !== "published" ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleStatusChange(post, "published")}
-                      >
-                        <UploadCloud className="mr-2 h-4 w-4" />
-                        {copy.quick.publish}
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleStatusChange(post, "draft")}
-                      >
-                        <FileText className="mr-2 h-4 w-4" />
-                        {copy.quick.unpublish}
-                      </Button>
-                    )}
-                    {post.status === "published" ? (
-                      <Link
-                        href={`/blog/${post.slug}`}
-                        className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <Eye className="h-4 w-4" /> Preview
-                      </Link>
-                    ) : null}
-                    <Tooltip content="Edit">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setSelected(post);
-                          setIsModalOpen(true);
-                        }}
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                    </Tooltip>
-                    <Tooltip content="Delete">
-                      <Button variant="destructive" size="sm" onClick={() => handleDelete(post.id)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </Tooltip>
-                  </div>
+          <select
+            className={cn(selectClass, "md:w-40")}
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+            aria-label="Filter by status"
+          >
+            <option value="all">{copy.statusOptions.all}</option>
+            <option value="draft">{copy.statusOptions.draft}</option>
+            <option value="coming_soon">{copy.statusOptions.comingSoon}</option>
+            <option value="published">{copy.statusOptions.published}</option>
+          </select>
+          <select
+            className={cn(selectClass, "md:w-44")}
+            value={categoryFilter}
+            onChange={(event) => setCategoryFilter(event.target.value)}
+            aria-label="Filter by category"
+          >
+            <option value="all">All categories</option>
+            {categories.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+        </div>
+        {countLine ? <p className="mt-2 px-1 text-xs text-slate-500">{countLine}</p> : null}
+      </div>
+
+      {/* List */}
+      <div className="rounded-2xl border border-slate-200 bg-white">
+        {loading ? (
+          <div className="divide-y divide-slate-100" aria-hidden>
+            {Array.from({ length: 5 }).map((_, index) => (
+              <div key={index} className="flex items-center justify-between gap-4 p-4">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="h-4 w-1/3 animate-pulse rounded bg-slate-100" />
+                  <div className="h-3 w-1/2 animate-pulse rounded bg-slate-100" />
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                <div className="h-4 w-28 shrink-0 animate-pulse rounded bg-slate-100" />
+              </div>
+            ))}
+            <span className="sr-only">Loading posts...</span>
+          </div>
+        ) : loadError ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <p className="text-sm text-rose-700" role="alert">{loadError}</p>
+            <button type="button" className={textActionClass} onClick={() => void fetchPosts()}>
+              <RotateCw className="mr-1.5 inline h-3.5 w-3.5" aria-hidden />
+              Retry
+            </button>
+          </div>
+        ) : filteredPosts.length === 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <p className="text-sm text-slate-500">
+              {stats.total === 0 ? copy.emptyAll : copy.emptyFiltered}
+            </p>
+            <Button
+              className="rounded-lg bg-slate-900 text-white hover:bg-slate-800"
+              onClick={openNewPost}
+            >
+              <Plus className="mr-2 h-4 w-4" aria-hidden />
+              {copy.add}
+            </Button>
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {filteredPosts.map((post) => (
+              <li
+                key={post.id}
+                className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between md:gap-6"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                    <h3 className="text-sm font-semibold text-slate-900">{post.title}</h3>
+                    <span className={cn("text-xs font-medium", statusTextClass(post.status))}>
+                      {statusLabelMap[post.status] ?? post.status}
+                    </span>
+                    {post.is_featured ? (
+                      <span className="text-xs font-medium text-amber-700">Featured</span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 truncate text-xs text-slate-500">
+                    /{post.slug}
+                    {post.category ? ` · ${post.category}` : ""}
+                    {post.reading_time_minutes != null
+                      ? ` · ${post.reading_time_minutes} min read`
+                      : ""}
+                    {post.updated_at ? ` · Updated ${formatDate(post.updated_at)}` : ""}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 md:justify-end">
+                  {post.status === "published" ? (
+                    <Link
+                      href={`/blog/${post.slug}`}
+                      className={textActionClass}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      View
+                    </Link>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={textActionClass}
+                    onClick={() => {
+                      setSelected(post);
+                      setIsModalOpen(true);
+                    }}
+                  >
+                    Edit
+                  </button>
+                  {post.status !== "published" ? (
+                    <button
+                      type="button"
+                      className={textActionClass}
+                      onClick={() => handleStatusChange(post, "published")}
+                    >
+                      {copy.quick.publish}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={textActionClass}
+                      onClick={() => handleStatusChange(post, "draft")}
+                    >
+                      {copy.quick.unpublish}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={destructiveTextClass}
+                    onClick={() => handleDelete(post.id)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {isImportModalOpen && (
         <ImportPlatformModal

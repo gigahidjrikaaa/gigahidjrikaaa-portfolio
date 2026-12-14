@@ -3,23 +3,20 @@
 import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  PencilIcon,
-  PlusIcon,
-  TrashIcon,
-} from "@heroicons/react/24/outline";
 import {
   adminApi,
   HighlightedGitHubRepoBase,
   HighlightedGitHubRepoResponse,
 } from "@/services/api";
-import LoadingAnimation from "@/components/ui/LoadingAnimation";
 import AdminModal from "@/components/admin/AdminModal";
-import { Card, CardContent } from "@/components/ui/card";
+import AdminField from "@/components/admin/form/AdminField";
+import FormSection from "@/components/admin/form/FormSection";
+import ToggleRow from "@/components/admin/form/ToggleRow";
+import { inputClass, invalidClass } from "@/components/admin/form/styles";
 import { useToast } from "@/components/ui/toast";
+import { saveErrorDescription } from "@/lib/saveError";
+import { cn } from "@/lib/utils";
+import { ArrowDown, ArrowUp, Loader2, Plus } from "lucide-react";
 
 const EMPTY_FORM: HighlightedGitHubRepoBase = {
   owner: "gigahidjrikaaa",
@@ -28,25 +25,69 @@ const EMPTY_FORM: HighlightedGitHubRepoBase = {
   display_order: 0,
 };
 
-const INPUT_CLS =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10 transition";
+/** Where each form value lives in the DOM, so validation can scroll to it. */
+const FIELD_IDS: Record<string, string> = {
+  owner: "repo-owner",
+  repo_name: "repo-name",
+};
+
+const FIELD_LABELS: Record<string, string> = {
+  owner: "Owner",
+  repo_name: "Repository name",
+};
+
+const rowTextButton =
+  "rounded-md px-2 py-1 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20";
+const iconButton =
+  "flex h-8 w-8 items-center justify-center rounded-md transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20";
+
+function RowsSkeleton() {
+  return (
+    <div aria-hidden className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      {[0, 1, 2].map((row) => (
+        <div key={row} className="flex items-center gap-4 px-5 py-4">
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="h-4 w-1/3 animate-pulse rounded bg-slate-200" />
+            <div className="h-3 w-1/4 animate-pulse rounded bg-slate-100" />
+          </div>
+          <div className="h-4 w-16 animate-pulse rounded bg-slate-100" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 const GitHubReposManagement = () => {
   const { toast } = useToast();
+  const confirmDialog = useConfirm();
   const [repos, setRepos] = useState<HighlightedGitHubRepoResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRepo, setEditingRepo] = useState<HighlightedGitHubRepoResponse | null>(null);
   const [formData, setFormData] = useState<HighlightedGitHubRepoBase>(EMPTY_FORM);
+  const [snapshot, setSnapshot] = useState(JSON.stringify(EMPTY_FORM));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const dirty = isModalOpen && JSON.stringify(formData) !== snapshot;
+
+  const clearError = (key: string) =>
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
 
   const fetchRepos = async () => {
+    setLoadError("");
     try {
       setLoading(true);
       const data = await adminApi.getAdminHighlightedGitHubRepos();
       setRepos(data);
     } catch {
-      toast({ variant: "error", title: "Failed to load highlighted repositories" });
+      setLoadError("Could not load highlighted repositories. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -54,26 +95,42 @@ const GitHubReposManagement = () => {
 
   useEffect(() => {
     fetchRepos();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const openAdd = () => {
+    const next = { ...EMPTY_FORM, display_order: repos.length };
     setEditingRepo(null);
-    setFormData({ ...EMPTY_FORM, display_order: repos.length });
+    setFormData(next);
+    setSnapshot(JSON.stringify(next));
+    setErrors({});
     setIsModalOpen(true);
   };
 
   const openEdit = (repo: HighlightedGitHubRepoResponse) => {
-    setEditingRepo(repo);
-    setFormData({
+    const next = {
       owner: repo.owner,
       repo_name: repo.repo_name,
       is_active: repo.is_active,
       display_order: repo.display_order,
-    });
+    };
+    setEditingRepo(repo);
+    setFormData(next);
+    setSnapshot(JSON.stringify(next));
+    setErrors({});
     setIsModalOpen(true);
   };
 
-  const confirmDialog = useConfirm();
+  const handleCancel = async () => {
+    if (dirty) {
+      const discard = await confirmDialog({
+        title: "Discard these changes?",
+        description: "What you entered in this form has not been saved.",
+        confirmLabel: "Discard",
+      });
+      if (!discard) return;
+    }
+    setIsModalOpen(false);
+  };
 
   const handleDelete = async (id: number) => {
     if (!(await confirmDialog(deleteConfirmation("highlighted repository")))) {
@@ -84,14 +141,36 @@ const GitHubReposManagement = () => {
       await adminApi.deleteHighlightedGitHubRepo(id);
       setRepos((prev) => prev.filter((repo) => repo.id !== id));
       toast({ variant: "success", title: "Highlighted repository removed" });
-    } catch {
-      toast({ variant: "error", title: "Failed to remove highlighted repository" });
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Could not remove the highlighted repository",
+        description: saveErrorDescription(error, "Try again in a moment."),
+      });
     }
   };
 
+  const focusField = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.focus();
+  };
+
   const handleSave = async () => {
-    if (!formData.owner.trim() || !formData.repo_name.trim()) {
-      toast({ variant: "error", title: "Owner and repository name are required" });
+    const nextErrors: Record<string, string> = {};
+    if (!formData.owner.trim()) nextErrors.owner = "Add the GitHub owner, e.g. gigahidjrikaaa.";
+    if (!formData.repo_name.trim()) nextErrors.repo_name = "Add the repository name exactly as it is on GitHub.";
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      const keys = Object.keys(nextErrors);
+      toast({
+        variant: "error",
+        title: `${keys.length} ${keys.length === 1 ? "field needs" : "fields need"} attention`,
+        description: keys.map((key) => FIELD_LABELS[key]).join(", "),
+      });
+      focusField(FIELD_IDS[keys[0]]);
       return;
     }
 
@@ -107,10 +186,11 @@ const GitHubReposManagement = () => {
         toast({ variant: "success", title: "Highlighted repository added" });
       }
       setIsModalOpen(false);
-    } catch {
+    } catch (error) {
       toast({
         variant: "error",
-        title: "Failed to save repository. Make sure this owner/repo pair is not duplicated.",
+        title: "Could not save the repository",
+        description: saveErrorDescription(error, "Make sure this owner and repository pair is not already added, then try again."),
       });
     } finally {
       setSaving(false);
@@ -135,213 +215,212 @@ const GitHubReposManagement = () => {
       setRepos(updated);
       toast({ variant: "success", title: "Display order updated" });
     } catch {
-      toast({ variant: "error", title: "Failed to reorder highlighted repositories" });
+      toast({ variant: "error", title: "Could not reorder highlighted repositories", description: "Try again in a moment." });
     }
   };
 
-  if (loading) {
-    return <LoadingAnimation label="Loading highlighted repositories..." />;
-  }
-
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-semibold text-slate-900">Highlighted GitHub Repositories</h2>
+          <h2 className="text-2xl font-semibold text-slate-900">Highlighted GitHub repositories</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Pin repositories that should appear in the highlighted section first.
+            Repositories pinned here appear first in the highlighted section of your site.
           </p>
         </div>
         <button
           onClick={openAdd}
-          className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
         >
-          <PlusIcon className="h-4 w-4" />
-          Add Highlight
+          <Plus className="h-4 w-4" aria-hidden />
+          Add highlight
         </button>
       </div>
 
-      {repos.length === 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl border-2 border-dashed border-slate-200 py-16 text-center"
-        >
-          <p className="text-base font-semibold text-slate-900">No highlighted repositories yet</p>
-          <p className="mt-1 text-sm text-slate-500">Add a repository to control your Highlighted section.</p>
+      {/* Load error */}
+      {loadError && (
+        <div className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4">
+          <p className="text-sm text-rose-700">{loadError}</p>
           <button
-            onClick={openAdd}
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-slate-700"
+            onClick={fetchRepos}
+            className="shrink-0 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-rose-700 transition hover:bg-rose-100"
           >
-            <PlusIcon className="h-4 w-4" />
-            Add Highlight
+            Retry
           </button>
-        </motion.div>
+        </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <AnimatePresence>
-          {repos.map((repo, index) => (
-            <motion.div
-              key={repo.id}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.97 }}
-              transition={{ duration: 0.2 }}
-            >
-              <Card className="overflow-hidden shadow-sm transition-shadow hover:shadow-md">
-                <CardContent className="p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">GitHub Repo</p>
-                      <p className="mt-1 text-base font-semibold text-slate-900">
-                        {repo.owner}/{repo.repo_name}
-                      </p>
-                      <a
-                        href={`https://github.com/${repo.owner}/${repo.repo_name}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1 inline-block text-xs font-medium text-blue-600 hover:underline"
-                      >
-                        Open on GitHub ↗
-                      </a>
-                    </div>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        repo.is_active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {repo.is_active ? "Active" : "Hidden"}
-                    </span>
-                  </div>
+      {/* Loading skeleton */}
+      {loading && !loadError && <RowsSkeleton />}
 
-                  <div className="mt-4 flex items-center justify-between">
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => handleMove(index, -1)}
-                        disabled={index === 0}
-                        aria-label="Move up"
-                        className="flex h-7 w-7 items-center justify-center rounded-md transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
-                      >
-                        <ArrowUpIcon className="h-4 w-4 text-slate-600" />
-                      </button>
-                      <button
-                        onClick={() => handleMove(index, 1)}
-                        disabled={index === repos.length - 1}
-                        aria-label="Move down"
-                        className="flex h-7 w-7 items-center justify-center rounded-md transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
-                      >
-                        <ArrowDownIcon className="h-4 w-4 text-slate-600" />
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => openEdit(repo)}
-                        aria-label="Edit repository"
-                        className="flex h-7 w-7 items-center justify-center rounded-md transition hover:bg-slate-100"
-                      >
-                        <PencilIcon className="h-4 w-4 text-slate-600" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(repo.id)}
-                        aria-label="Delete repository"
-                        className="flex h-7 w-7 items-center justify-center rounded-md text-rose-600 transition hover:bg-rose-50"
-                      >
-                        <TrashIcon className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
-
-      <AnimatePresence>
-        {isModalOpen && (
-          <AdminModal
-            title={editingRepo ? "Edit Highlighted Repository" : "Add Highlighted Repository"}
-            description="Use owner and repository name exactly as on GitHub."
-            onClose={() => setIsModalOpen(false)}
-            maxWidthClass="max-w-lg"
+      {/* Empty state */}
+      {!loading && !loadError && repos.length === 0 && (
+        <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-4 sm:flex-row sm:items-center">
+          <p className="text-sm text-slate-500">No highlighted repositories yet. Add the first one to pin it on your site.</p>
+          <button
+            onClick={openAdd}
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800"
           >
-            <div className="space-y-4">
-              <div>
-                <label htmlFor="repo-owner" className="mb-1 block text-sm font-medium text-slate-700">
-                  Owner
-                </label>
-                <input
-                  id="repo-owner"
-                  type="text"
-                  value={formData.owner}
-                  onChange={(event) => setFormData((prev) => ({ ...prev, owner: event.target.value }))}
-                  placeholder="gigahidjrikaaa"
-                  className={INPUT_CLS}
-                />
-              </div>
+            <Plus className="h-4 w-4" aria-hidden />
+            Add highlight
+          </button>
+        </div>
+      )}
 
-              <div>
-                <label htmlFor="repo-name" className="mb-1 block text-sm font-medium text-slate-700">
-                  Repository Name
-                </label>
-                <input
-                  id="repo-name"
-                  type="text"
-                  value={formData.repo_name}
-                  onChange={(event) => setFormData((prev) => ({ ...prev, repo_name: event.target.value }))}
-                  placeholder="repo-name"
-                  className={INPUT_CLS}
-                />
-              </div>
-
-              <label className="flex cursor-pointer items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={formData.is_active}
-                  onChange={(event) => setFormData((prev) => ({ ...prev, is_active: event.target.checked }))}
-                  className="h-4 w-4 cursor-pointer rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-                />
-                <span className="text-sm font-medium text-slate-700">Visible in highlighted section</span>
-              </label>
-
-              <div>
-                <label htmlFor="repo-order" className="mb-1 block text-sm font-medium text-slate-700">
-                  Display Order
-                </label>
-                <input
-                  id="repo-order"
-                  type="number"
-                  value={formData.display_order}
-                  onChange={(event) =>
-                    setFormData((prev) => ({ ...prev, display_order: Number(event.target.value) || 0 }))
-                  }
-                  className={INPUT_CLS}
-                />
-              </div>
-
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="rounded-full border border-slate-200 px-5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+      {/* Rows */}
+      {!loading && !loadError && repos.length > 0 && (
+        <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          {repos.map((repo, index) => (
+            <div key={repo.id} className="flex items-center gap-4 px-4 py-3 sm:px-5">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-sm font-semibold text-slate-900">
+                    {repo.owner}/{repo.repo_name}
+                  </p>
+                  <span className={cn("shrink-0 text-xs font-medium", repo.is_active ? "text-emerald-700" : "text-slate-500")}>
+                    {repo.is_active ? "Active" : "Hidden"}
+                  </span>
+                </div>
+                <a
+                  href={`https://github.com/${repo.owner}/${repo.repo_name}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-0.5 block truncate text-xs text-slate-500 transition hover:text-slate-900"
                 >
-                  Cancel
+                  github.com/{repo.owner}/{repo.repo_name}
+                </a>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  onClick={() => handleMove(index, -1)}
+                  disabled={index === 0}
+                  aria-label="Move repository up"
+                  className={iconButton}
+                >
+                  <ArrowUp className="h-4 w-4 text-slate-500" aria-hidden />
                 </button>
                 <button
-                  type="button"
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:opacity-60"
+                  onClick={() => handleMove(index, 1)}
+                  disabled={index === repos.length - 1}
+                  aria-label="Move repository down"
+                  className={iconButton}
                 >
-                  {saving ? "Saving..." : editingRepo ? "Update Highlight" : "Add Highlight"}
+                  <ArrowDown className="h-4 w-4 text-slate-500" aria-hidden />
+                </button>
+                <button onClick={() => openEdit(repo)} className={cn(rowTextButton, "text-slate-600 hover:bg-slate-50 hover:text-slate-900")}>
+                  Edit
+                </button>
+                <button onClick={() => handleDelete(repo.id)} className={cn(rowTextButton, "text-rose-600 hover:bg-rose-50")}>
+                  Delete
                 </button>
               </div>
             </div>
-          </AdminModal>
-        )}
-      </AnimatePresence>
+          ))}
+        </div>
+      )}
+
+      {/* Modal */}
+      {isModalOpen && (
+        <AdminModal
+          title={editingRepo ? "Edit highlighted repository" : "Add highlighted repository"}
+          description="Use the owner and repository name exactly as they appear on GitHub."
+          onClose={() => setIsModalOpen(false)}
+          size="md"
+          dirty={dirty}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => void handleCancel()}
+                disabled={saving}
+                className="h-10 rounded-lg px-4 text-sm font-medium text-slate-600 transition hover:text-slate-900 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                {saving ? "Saving..." : editingRepo ? "Save changes" : "Add highlight"}
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-6">
+            <FormSection id="repo-details" title="Repository">
+              <div className="space-y-4">
+                <AdminField id="repo-owner" label="Owner" required error={errors.owner} hint="The GitHub user or organization, e.g. gigahidjrikaaa.">
+                  {({ id, describedBy, invalid }) => (
+                    <input
+                      id={id}
+                      type="text"
+                      value={formData.owner}
+                      onChange={(event) => {
+                        setFormData((prev) => ({ ...prev, owner: event.target.value }));
+                        clearError("owner");
+                      }}
+                      aria-describedby={describedBy}
+                      aria-invalid={invalid}
+                      disabled={saving}
+                      className={cn(inputClass, invalid && invalidClass)}
+                    />
+                  )}
+                </AdminField>
+
+                <AdminField id="repo-name" label="Repository name" required error={errors.repo_name} hint="The repo name without the owner, e.g. portfolio.">
+                  {({ id, describedBy, invalid }) => (
+                    <input
+                      id={id}
+                      type="text"
+                      value={formData.repo_name}
+                      onChange={(event) => {
+                        setFormData((prev) => ({ ...prev, repo_name: event.target.value }));
+                        clearError("repo_name");
+                      }}
+                      aria-describedby={describedBy}
+                      aria-invalid={invalid}
+                      disabled={saving}
+                      className={cn(inputClass, invalid && invalidClass)}
+                    />
+                  )}
+                </AdminField>
+              </div>
+            </FormSection>
+
+            <FormSection id="repo-visibility" title="Visibility">
+              <div className="space-y-4">
+                <AdminField id="repo-order" label="Display order" optional hint="Lower numbers appear first.">
+                  {({ id, describedBy }) => (
+                    <input
+                      id={id}
+                      type="number"
+                      value={formData.display_order}
+                      onChange={(event) =>
+                        setFormData((prev) => ({ ...prev, display_order: Number(event.target.value) || 0 }))
+                      }
+                      aria-describedby={describedBy}
+                      disabled={saving}
+                      className={inputClass}
+                    />
+                  )}
+                </AdminField>
+
+                <ToggleRow
+                  label="Show in highlighted section"
+                  description="Turn off to keep the repository saved but hidden from your site."
+                  checked={formData.is_active}
+                  onChange={(checked) => setFormData((prev) => ({ ...prev, is_active: checked }))}
+                  disabled={saving}
+                />
+              </div>
+            </FormSection>
+          </div>
+        </AdminModal>
+      )}
     </div>
   );
 };

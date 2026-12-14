@@ -5,13 +5,13 @@ import { useConfirm } from "@/components/admin/ConfirmProvider";
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { adminApi } from "@/services/api";
 import { openMediaLibrary } from "@/lib/cloudinaryWidget";
 import { openGoogleDrivePicker } from "@/lib/googleDrivePicker";
-import { Cloud, Loader2, Trash2, Upload, X } from "lucide-react";
+import { inputClass, fieldLabelClass } from "@/components/admin/form/styles";
+import { cn } from "@/lib/utils";
+import { Cloud, ImagePlus, Loader2, Trash2, Upload, X } from "lucide-react";
 
 interface ImageMediaFieldProps {
   id: string;
@@ -37,6 +37,9 @@ type ManagedAssetRef = {
   id: number;
   url: string;
 };
+
+const actionButtonClass =
+  "rounded-lg bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900";
 
 const ImageMediaField: React.FC<ImageMediaFieldProps> = ({
   id,
@@ -279,11 +282,12 @@ const ImageMediaField: React.FC<ImageMediaFieldProps> = ({
 
   return (
     <div className={containerClassName}>
-      <Label htmlFor={id} className="text-gray-700">
+      <label htmlFor={id} className={cn("mb-1.5 block", fieldLabelClass)}>
         {label}
-      </Label>
-      <Input
+      </label>
+      <input
         id={id}
+        type="text"
         value={value}
         onChange={(event) => {
           const nextValue = event.target.value;
@@ -293,25 +297,50 @@ const ImageMediaField: React.FC<ImageMediaFieldProps> = ({
           onChange(nextValue);
         }}
         onPaste={handlePaste}
-        className="mt-1"
+        className={inputClass}
         placeholder={placeholder}
         required={required}
+        autoComplete="off"
+        spellCheck={false}
       />
+      {helperText ? <p className="mt-1.5 text-xs text-slate-500">{helperText}</p> : null}
 
-      <div className="mt-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={handlePickerUpload}
+      {value ? (
+        <div
+          className={
+            previewContainerClassName ||
+            "mt-3 flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3"
+          }
+        >
+          <Image
+            src={value}
+            alt={previewAlt}
+            width={previewWidth}
+            height={previewHeight}
+            unoptimized
+            className={previewImageClassName || "h-14 w-14 rounded-lg object-cover"}
           />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-slate-700">{previewTitle}</p>
+            <p className="text-xs text-slate-500">{previewHint}</p>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handlePickerUpload}
+        />
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
             size={buttonSize}
-            className="bg-white"
+            className={actionButtonClass}
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading || isDeleting}
           >
@@ -331,18 +360,20 @@ const ImageMediaField: React.FC<ImageMediaFieldProps> = ({
             type="button"
             variant="outline"
             size={buttonSize}
-            className="bg-white"
-            onClick={openCloudinaryPicker}
+            className={actionButtonClass}
+            onClick={() => {
+              void openCloudinaryPicker();
+            }}
             disabled={isUploading || isDeleting}
           >
             <Cloud className="h-4 w-4" />
-            Cloudinary
+            Choose from media
           </Button>
           <Button
             type="button"
             variant="outline"
             size={buttonSize}
-            className="bg-white"
+            className={actionButtonClass}
             onClick={openGooglePicker}
             disabled={isUploading || isDeleting}
           >
@@ -362,6 +393,7 @@ const ImageMediaField: React.FC<ImageMediaFieldProps> = ({
             type="button"
             variant="destructive"
             size={buttonSize}
+            className="rounded-lg"
             onClick={() => {
               void handleDelete();
             }}
@@ -382,46 +414,25 @@ const ImageMediaField: React.FC<ImageMediaFieldProps> = ({
         </div>
 
         <div
-          className={`mt-2 rounded-md border border-dashed px-3 py-2 text-xs transition ${
+          className={cn(
+            "mt-2 flex items-center gap-2 rounded-lg border border-dashed px-3 py-2.5 text-xs transition",
             isDragOver
-              ? "border-primary bg-primary/5 text-primary"
-              : "border-gray-300 text-gray-500"
-          }`}
+              ? "border-emerald-500 bg-emerald-50 text-emerald-700"
+              : "border-slate-300 text-slate-500"
+          )}
           onDragOver={handleDragOver}
           onDragEnter={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
-          Drag and drop an image file here to upload.
+          <ImagePlus className="h-4 w-4 shrink-0" aria-hidden />
+          <span>Drag and drop an image file here to upload.</span>
         </div>
+
+        <p className="mt-2 text-xs text-slate-500">
+          Tip: focus the URL field and press Ctrl+V to paste from clipboard.
+        </p>
       </div>
-
-      <p className="mt-1 text-xs text-gray-500">
-        Tip: focus the URL field and press Ctrl+V to paste from clipboard.
-      </p>
-      {helperText ? <p className="mt-1 text-xs text-gray-400">{helperText}</p> : null}
-
-      {value ? (
-        <div
-          className={
-            previewContainerClassName ||
-            "mt-3 flex items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3"
-          }
-        >
-          <Image
-            src={value}
-            alt={previewAlt}
-            width={previewWidth}
-            height={previewHeight}
-            unoptimized
-            className={previewImageClassName || "h-14 w-14 rounded-md object-cover"}
-          />
-          <div>
-            <p className="text-xs font-semibold text-gray-700">{previewTitle}</p>
-            <p className="text-xs text-gray-500">{previewHint}</p>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 };

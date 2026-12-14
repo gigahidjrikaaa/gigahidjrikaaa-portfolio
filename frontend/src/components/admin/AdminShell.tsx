@@ -89,7 +89,7 @@ const AdminShell = ({ children }: { children: React.ReactNode }) => {
             </div>
             <Link
               href="/"
-              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
             >
               {copy.backToSite}
             </Link>
@@ -101,7 +101,7 @@ const AdminShell = ({ children }: { children: React.ReactNode }) => {
             <nav className="space-y-6">
               {navSections.map((section) => (
                 <div key={section.title} className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+                  <p className="px-3 text-xs font-semibold text-slate-400">
                     {section.title}
                   </p>
                   <div className="space-y-1">

@@ -2,21 +2,29 @@
 
 import { deleteConfirmation, useConfirm } from "@/components/admin/ConfirmProvider";
 
-import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  PencilIcon,
-  TrashIcon,
-  NewspaperIcon,
-  ArrowTopRightOnSquareIcon,
-  StarIcon,
-} from "@heroicons/react/24/outline";
-import { StarIcon as StarSolid } from "@heroicons/react/24/solid";
+import { useEffect, useState } from "react";
 import { adminApi, PressMentionResponse } from "@/services/api";
 import AdminModal from "@/components/admin/AdminModal";
-import LoadingAnimation from "@/components/ui/LoadingAnimation";
+import AdminField from "@/components/admin/form/AdminField";
+import FormSection from "@/components/admin/form/FormSection";
+import ToggleRow from "@/components/admin/form/ToggleRow";
+import { inputClass, textareaClass, invalidClass } from "@/components/admin/form/styles";
 import { useToast } from "@/components/ui/toast";
-import { Sparkles, Loader2, AlertCircle, CheckCircle2, Link, PlusCircle } from "lucide-react";
+import { saveErrorDescription } from "@/lib/saveError";
+import { cn } from "@/lib/utils";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Link,
+  Loader2,
+  Newspaper,
+  Plus,
+  PlusCircle,
+  Search,
+  Sparkles,
+  Star,
+  X,
+} from "lucide-react";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -32,8 +40,29 @@ const EMPTY_FORM = {
   social_username: "",
 };
 
-const INPUT_CLS =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10 transition";
+/** Jump menu for the long edit form. Ids match the FormSection ids. */
+const FORM_SECTIONS = [
+  { id: "pm-article", label: "Article" },
+  { id: "pm-publication", label: "Publication" },
+  { id: "pm-image", label: "Image" },
+  { id: "pm-visibility", label: "Visibility" },
+];
+
+/** Where each form value lives in the DOM, so validation can scroll to it. */
+const FIELD_IDS: Record<string, string> = {
+  title: "pm-title",
+  publication: "pm-pub",
+};
+
+const FIELD_LABELS: Record<string, string> = {
+  title: "Title",
+  publication: "Publication",
+};
+
+const rowTextButton =
+  "rounded-md px-2 py-1 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20";
+const iconButton =
+  "flex h-8 w-8 items-center justify-center rounded-md transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -116,7 +145,6 @@ function QuickAddBar({ onSaved, nextOrder }: QuickAddBarProps) {
   const [socialDate, setSocialDate] = useState("");
   const [socialUsername, setSocialUsername] = useState("");
 
-  const inputRef = useRef<HTMLInputElement>(null);
   const isLoading = status === "scraping" || status === "saving";
   const isBlocked = detectedPlatform !== null && SOCIAL_BLOCKED.includes(detectedPlatform);
 
@@ -207,7 +235,7 @@ function QuickAddBar({ onSaved, nextOrder }: QuickAddBarProps) {
       }
     } catch (err: unknown) {
       setStatus("error");
-      setErrorMsg(err instanceof Error ? err.message : "Failed — check the URL and try again.");
+      setErrorMsg(err instanceof Error ? err.message : "Failed. Check the URL and try again.");
     }
   };
 
@@ -216,18 +244,17 @@ function QuickAddBar({ onSaved, nextOrder }: QuickAddBarProps) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-3">
-        <Sparkles className="h-4 w-4 text-violet-500" />
-        <span className="text-sm font-semibold text-slate-700">Quick-Add from URL</span>
+        <Sparkles className="h-4 w-4 text-slate-400" aria-hidden />
+        <span className="text-sm font-semibold text-slate-700">Quick add from URL</span>
         <span className="ml-auto hidden text-xs text-slate-400 sm:block">
-          Paste a news link → metadata extracted &amp; saved instantly
+          Paste a link and the details are filled in for you
         </span>
       </div>
 
       <div className="flex items-center gap-3 px-5 py-4">
         <div className="relative flex-1">
-          <Link className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Link className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
           <input
-            ref={inputRef}
             type="url"
             value={url}
             onChange={(e) => handleUrlChange(e.target.value)}
@@ -235,10 +262,10 @@ function QuickAddBar({ onSaved, nextOrder }: QuickAddBarProps) {
               if (e.key === "Enter") { e.preventDefault(); if (!isBlocked) handleAdd(); }
               if (e.key === "Escape") { setUrl(""); handleUrlChange(""); }
             }}
-            placeholder="https://kompas.id/artikel/... or any news/media/social URL"
+            placeholder="https://kompas.id/artikel/... or any news, media or social URL"
             disabled={isLoading}
             aria-label="Article URL"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-400/20 transition disabled:opacity-60"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 shadow-xs outline-none transition placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:ring-2 focus:ring-slate-900/10 disabled:cursor-not-allowed disabled:opacity-60"
           />
         </div>
         {!isBlocked && (
@@ -246,229 +273,170 @@ function QuickAddBar({ onSaved, nextOrder }: QuickAddBarProps) {
             type="button"
             onClick={handleAdd}
             disabled={isLoading || !url.trim()}
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-700 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {isLoading ? (
-              <><Loader2 className="h-4 w-4 animate-spin" />{status === "scraping" ? "Reading…" : "Saving…"}</>
+              <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />{status === "scraping" ? "Reading..." : "Saving..."}</>
             ) : (
-              <><PlusCircle className="h-4 w-4" />Add</>
+              <><PlusCircle className="h-4 w-4" aria-hidden />Add</>
             )}
           </button>
         )}
       </div>
 
       {/* ── Social-platform detected banner + mini form ── */}
-      <AnimatePresence>
-        {detectedPlatform && platformMeta && (
-          <motion.div
-            key="social-panel"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden"
-          >
-            <div className={`mx-5 mb-4 rounded-xl border ${platformMeta.border} ${platformMeta.bg} p-4`}>
-              <div className={`mb-3 flex items-center gap-2 text-xs font-semibold ${platformMeta.text}`}>
-                <span className={`inline-flex items-center rounded-full ring-1 ${platformMeta.ring} px-2.5 py-0.5 font-bold`}>
-                  {platformMeta.name}
+      {detectedPlatform && platformMeta && (
+        <div className="px-5 pb-4">
+          <div className={`rounded-lg border ${platformMeta.border} ${platformMeta.bg} p-4`}>
+            <div className={`mb-3 flex items-center gap-2 text-xs font-semibold ${platformMeta.text}`}>
+              <span className={`inline-flex items-center rounded-full ring-1 ${platformMeta.ring} px-2.5 py-0.5 font-bold`}>
+                {platformMeta.name}
+              </span>
+              {isBlocked ? (
+                <span className="text-slate-500">
+                  This platform blocks scrapers. Enter the post details manually.
                 </span>
-                {isBlocked ? (
-                  <span className="text-slate-500">
-                    This platform blocks scrapers. Enter the post details manually.
-                  </span>
-                ) : (
-                  <span className="text-slate-500">
-                    Tweet will be fetched automatically via oEmbed.
-                  </span>
-                )}
-              </div>
-
-              {isBlocked && (
-                <div className="flex flex-col gap-2">
-                  <input
-                    type="text"
-                    value={socialTitle}
-                    onChange={(e) => setSocialTitle(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAdd(); } }}
-                    placeholder="Caption or headline for this post *"
-                    disabled={isLoading}
-                    aria-label="Post caption or title"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-400/20 transition disabled:opacity-60"
-                  />
-                  <input
-                    type="text"
-                    value={socialUsername}
-                    onChange={(e) => setSocialUsername(e.target.value)}
-                    placeholder="@username (optional)"
-                    disabled={isLoading}
-                    aria-label="Social username"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-400/20 transition disabled:opacity-60"
-                  />
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="date"
-                      value={socialDate}
-                      onChange={(e) => setSocialDate(e.target.value)}
-                      disabled={isLoading}
-                      aria-label="Post date (optional)"
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-400/20 transition disabled:opacity-60"
-                    />
-                    <span className="text-xs text-slate-400">Date (optional)</span>
-                    <button
-                      type="button"
-                      onClick={handleAdd}
-                      disabled={isLoading || !socialTitle.trim()}
-                      className="ml-auto inline-flex shrink-0 items-center gap-2 rounded-xl bg-violet-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-violet-700 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      {isLoading ? (
-                        <><Loader2 className="h-4 w-4 animate-spin" />Saving…</>
-                      ) : (
-                        <><PlusCircle className="h-4 w-4" />Add Post</>
-                      )}
-                    </button>
-                  </div>
-                </div>
+              ) : (
+                <span className="text-slate-500">
+                  The tweet is fetched automatically.
+                </span>
               )}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
-      <AnimatePresence>
-        {(errorMsg || status === "done") && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden px-5 pb-4">
-            {errorMsg && (
-              <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                <span className="flex-1">{errorMsg}</span>
-                <button onClick={() => { setStatus("idle"); setErrorMsg(null); }} className="text-red-400 hover:text-red-600">✕</button>
+            {isBlocked && (
+              <div className="flex flex-col gap-2">
+                <input
+                  type="text"
+                  value={socialTitle}
+                  onChange={(e) => setSocialTitle(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAdd(); } }}
+                  placeholder="Caption or headline for this post (required)"
+                  disabled={isLoading}
+                  aria-label="Post caption or title"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-60"
+                />
+                <input
+                  type="text"
+                  value={socialUsername}
+                  onChange={(e) => setSocialUsername(e.target.value)}
+                  placeholder="@username (optional)"
+                  disabled={isLoading}
+                  aria-label="Social username"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-60"
+                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={socialDate}
+                    onChange={(e) => setSocialDate(e.target.value)}
+                    disabled={isLoading}
+                    aria-label="Post date"
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:opacity-60"
+                  />
+                  <span className="text-xs text-slate-400">Date, optional</span>
+                  <button
+                    type="button"
+                    onClick={handleAdd}
+                    disabled={isLoading || !socialTitle.trim()}
+                    className="ml-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isLoading ? (
+                      <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Saving...</>
+                    ) : (
+                      <><PlusCircle className="h-4 w-4" aria-hidden />Add post</>
+                    )}
+                  </button>
+                </div>
               </div>
             )}
-            {status === "done" && savedTitle && (
-              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                <span>Added: <strong>&ldquo;{savedTitle}&rdquo;</strong> — live on your portfolio.</span>
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-// ─── mention card ─────────────────────────────────────────────────────────────
-
-interface CardProps {
-  mention: PressMentionResponse;
-  onEdit: () => void;
-  onDelete: () => void;
-  onToggleFeatured: () => void;
-}
-
-function MentionCard({ mention, onEdit, onDelete, onToggleFeatured }: CardProps) {
-  const domain = mention.publication_url ? getDomain(mention.publication_url) : null;
-  const faviconUrl = domain ? `https://www.google.com/s2/favicons?sz=32&domain_url=https://${domain}` : null;
-
-  return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-      transition={{ duration: 0.2 }}
-      className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md"
-    >
-      {mention.image_url && (
-        <div className="relative h-36 shrink-0 overflow-hidden bg-slate-100">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={mention.image_url} alt={mention.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-            onError={(e) => { const p = (e.currentTarget as HTMLImageElement).parentElement; if (p) p.style.display = "none"; }} />
-          {mention.is_featured && (
-            <span className="absolute left-3 top-3 rounded-full bg-amber-400/90 px-2.5 py-0.5 text-xs font-semibold text-amber-900 backdrop-blur-sm">Featured</span>
-          )}
+          </div>
         </div>
       )}
 
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <div className="flex items-center gap-1.5 min-w-0">
-          {faviconUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={faviconUrl} alt="" className="h-4 w-4 shrink-0 rounded-sm object-contain"
-              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
-          ) : (
-            <NewspaperIcon className="h-4 w-4 shrink-0 text-slate-400" />
+      {(errorMsg || (status === "done" && savedTitle)) && (
+        <div className="px-5 pb-4">
+          {errorMsg && (
+            <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="flex-1">{errorMsg}</span>
+              <button onClick={() => { setStatus("idle"); setErrorMsg(null); }} aria-label="Dismiss error" className="rounded p-0.5 text-rose-400 transition hover:text-rose-700">
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </div>
           )}
-          <span className="truncate text-xs font-semibold text-violet-700">{mention.publication || domain || "Unknown"}</span>
-          {mention.publication_date && (
-            <span className="ml-auto shrink-0 text-xs text-slate-400">{formatDate(mention.publication_date)}</span>
+          {status === "done" && savedTitle && (
+            <div className="mt-2 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden />
+              <span>Added &ldquo;{savedTitle}&rdquo;. It is now live on your portfolio.</span>
+            </div>
           )}
         </div>
-
-        <p className="line-clamp-3 text-sm font-semibold leading-snug text-slate-900">{mention.title}</p>
-
-        {mention.social_username && (
-          <p className="text-xs text-slate-400">{mention.social_username}</p>
-        )}
-
-        {mention.excerpt && !mention.image_url && (
-          <p className="line-clamp-2 text-xs text-slate-500">{mention.excerpt}</p>
-        )}
-
-        <div className="mt-auto flex items-center justify-between pt-2">
-          {mention.publication_url ? (
-            <a href={mention.publication_url} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-violet-600 transition"
-              onClick={(e) => e.stopPropagation()}>
-              {domain} <ArrowTopRightOnSquareIcon className="h-3 w-3" />
-            </a>
-          ) : <span />}
-
-          <div className="flex items-center gap-0.5">
-            <button onClick={onToggleFeatured} title={mention.is_featured ? "Unfeature" : "Feature"}
-              className="flex h-7 w-7 items-center justify-center rounded-md transition hover:bg-amber-50">
-              {mention.is_featured ? <StarSolid className="h-4 w-4 text-amber-400" /> : <StarIcon className="h-4 w-4 text-slate-400" />}
-            </button>
-            <button onClick={onEdit} title="Edit" className="flex h-7 w-7 items-center justify-center rounded-md transition hover:bg-slate-100">
-              <PencilIcon className="h-4 w-4 text-slate-500" />
-            </button>
-            <button onClick={onDelete} title="Delete" className="flex h-7 w-7 items-center justify-center rounded-md transition hover:bg-rose-50">
-              <TrashIcon className="h-4 w-4 text-rose-500" />
-            </button>
-          </div>
-        </div>
-      </div>
-    </motion.div>
+      )}
+    </div>
   );
 }
 
 // ─── main ─────────────────────────────────────────────────────────────────────
 
+function RowsSkeleton() {
+  return (
+    <div aria-hidden className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      {[0, 1, 2, 3, 4].map((row) => (
+        <div key={row} className="flex items-center gap-4 px-5 py-4">
+          <div className="h-12 w-12 shrink-0 animate-pulse rounded-lg bg-slate-200" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="h-4 w-2/5 animate-pulse rounded bg-slate-200" />
+            <div className="h-3 w-1/4 animate-pulse rounded bg-slate-100" />
+          </div>
+          <div className="h-4 w-20 animate-pulse rounded bg-slate-100" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const PressMentionsManagement = () => {
   const { toast } = useToast();
+  const confirmDialog = useConfirm();
   const [mentions, setMentions] = useState<PressMentionResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [editingMention, setEditingMention] = useState<PressMentionResponse | null>(null);
+  // The same form, empty, for a mention typed in by hand.
+  const [creating, setCreating] = useState(false);
   const [formData, setFormData] = useState(EMPTY_FORM);
+  const [snapshot, setSnapshot] = useState(JSON.stringify(EMPTY_FORM));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState("");
+
+  const dirty = (editingMention !== null || creating) && JSON.stringify(formData) !== snapshot;
+
+  const clearError = (key: string) =>
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
 
   const fetchMentions = async () => {
+    setLoadError("");
     try {
       setLoading(true);
       const data = await adminApi.getPressMentions();
       setMentions(data);
     } catch {
-      toast({ variant: "error", title: "Failed to load press mentions" });
+      setLoadError("Could not load press mentions. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { fetchMentions(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { fetchMentions(); }, []);
 
   const openEdit = (mention: PressMentionResponse) => {
-    setEditingMention(mention);
-    setFormData({
+    const next = {
       title: mention.title,
       publication: mention.publication || "",
       publication_url: mention.publication_url || "",
@@ -478,19 +446,47 @@ const PressMentionsManagement = () => {
       is_featured: mention.is_featured,
       display_order: mention.display_order,
       social_username: mention.social_username || "",
-    });
+    };
+    setEditingMention(mention);
+    setFormData(next);
+    setSnapshot(JSON.stringify(next));
+    setErrors({});
   };
 
-  const confirmDialog = useConfirm();
+  const handleCancel = async () => {
+    if (dirty) {
+      const discard = await confirmDialog({
+        title: "Discard these changes?",
+        description: "What you entered in this form has not been saved.",
+        confirmLabel: "Discard",
+      });
+      if (!discard) return;
+    }
+    setEditingMention(null);
+    setCreating(false);
+  };
+
+  const openCreate = () => {
+    const next = { ...EMPTY_FORM, display_order: mentions.length };
+    setEditingMention(null);
+    setCreating(true);
+    setFormData(next);
+    setSnapshot(JSON.stringify(next));
+    setErrors({});
+  };
 
   const handleDelete = async (id: number) => {
     if (!(await confirmDialog(deleteConfirmation("press mention")))) return;
     try {
       await adminApi.deletePressMention(id);
       setMentions((prev) => prev.filter((m) => m.id !== id));
-      toast({ variant: "success", title: "Deleted" });
-    } catch {
-      toast({ variant: "error", title: "Failed to delete" });
+      toast({ variant: "success", title: "Press mention deleted" });
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Could not delete the press mention",
+        description: saveErrorDescription(error, "Try again in a moment."),
+      });
     }
   };
 
@@ -501,39 +497,82 @@ const PressMentionsManagement = () => {
         is_featured: !mention.is_featured,
       });
       setMentions((prev) => prev.map((m) => (m.id === mention.id ? updated : m)));
-    } catch {
-      toast({ variant: "error", title: "Failed to update" });
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Could not update the press mention",
+        description: saveErrorDescription(error, "Try again in a moment."),
+      });
     }
   };
 
+  const focusField = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.focus();
+  };
+
   const handleSave = async () => {
-    if (!formData.title.trim()) {
-      toast({ variant: "error", title: "Title is required" });
+    const nextErrors: Record<string, string> = {};
+    if (!formData.title.trim()) nextErrors.title = "Add the article or post title.";
+    if (!formData.publication.trim()) nextErrors.publication = "Add where it was published.";
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      const keys = Object.keys(nextErrors);
+      toast({
+        variant: "error",
+        title: `${keys.length} ${keys.length === 1 ? "field needs" : "fields need"} attention`,
+        description: keys.map((key) => FIELD_LABELS[key]).join(", "),
+      });
+      focusField(FIELD_IDS[keys[0]]);
       return;
     }
-    if (!editingMention) return;
+
     setSaving(true);
     try {
-      const updated = await adminApi.updatePressMention(editingMention.id, formData);
-      setMentions((prev) => prev.map((m) => (m.id === editingMention.id ? updated : m)));
-      toast({ variant: "success", title: "Updated" });
+      if (editingMention) {
+        const updated = await adminApi.updatePressMention(editingMention.id, formData);
+        setMentions((prev) => prev.map((m) => (m.id === editingMention.id ? updated : m)));
+        toast({ variant: "success", title: "Press mention updated" });
+      } else {
+        const created = await adminApi.createPressMention(formData);
+        setMentions((prev) => [...prev, created]);
+        toast({ variant: "success", title: "Press mention added" });
+      }
       setEditingMention(null);
-    } catch {
-      toast({ variant: "error", title: "Failed to save" });
+      setCreating(false);
+    } catch (error) {
+      toast({
+        variant: "error",
+        title: "Could not save the press mention",
+        description: saveErrorDescription(error),
+      });
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) return <LoadingAnimation label="Loading press mentions…" />;
+  const normalizedSearch = search.trim().toLowerCase();
+  const visibleMentions = normalizedSearch
+    ? mentions.filter((m) =>
+        [m.title, m.publication, m.social_username, m.excerpt]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(normalizedSearch))
+      )
+    : mentions;
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h2 className="text-2xl font-semibold text-slate-900">Press &amp; Media Mentions</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Paste any news or media link — metadata is extracted automatically and saved instantly.
-        </p>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-semibold text-slate-900">Press and media mentions</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Articles and social posts that featured your work. Paste a link below to add one.
+          </p>
+        </div>
       </div>
 
       <QuickAddBar
@@ -541,121 +580,291 @@ const PressMentionsManagement = () => {
         nextOrder={mentions.length}
       />
 
-      {mentions.length === 0 && (
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
-          className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 py-20 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-100">
-            <NewspaperIcon className="h-8 w-8 text-slate-400" />
-          </div>
-          <h3 className="mt-4 text-base font-semibold text-slate-900">No press mentions yet</h3>
-          <p className="mt-1 text-sm text-slate-500">Paste a news URL above to add your first mention.</p>
-        </motion.div>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
-        <AnimatePresence>
-          {mentions.map((mention) => (
-            <MentionCard
-              key={mention.id}
-              mention={mention}
-              onEdit={() => openEdit(mention)}
-              onDelete={() => handleDelete(mention.id)}
-              onToggleFeatured={() => handleToggleFeatured(mention)}
-            />
-          ))}
-        </AnimatePresence>
+      <div>
+        <button
+          type="button"
+          onClick={openCreate}
+          className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+        >
+          <Plus className="h-4 w-4" aria-hidden />
+          Add mention by hand
+        </button>
       </div>
 
-      <AnimatePresence>
-        {editingMention && (
-          <AdminModal
-            title="Edit Press Mention"
-            description="Adjust any details extracted from the article."
-            onClose={() => setEditingMention(null)}
+      {/* Search */}
+      {mentions.length > 6 && (
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+          <input
+            id="pm-search"
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by title, publication or username"
+            aria-label="Search press mentions"
+            className={cn(inputClass, "pl-9")}
+          />
+        </div>
+      )}
+
+      {/* Load error */}
+      {loadError && (
+        <div className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4">
+          <p className="text-sm text-rose-700">{loadError}</p>
+          <button
+            onClick={fetchMentions}
+            className="shrink-0 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-rose-700 transition hover:bg-rose-100"
           >
-            <div className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="pm-title">
-                    Title <span className="text-rose-500">*</span>
-                  </label>
-                  <input id="pm-title" type="text" value={formData.title}
-                    onChange={(e) => setFormData((f) => ({ ...f, title: e.target.value }))}
-                    placeholder="Article or interview title" className={INPUT_CLS} />
-                </div>
+            Retry
+          </button>
+        </div>
+      )}
 
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="pm-pub">Publication</label>
-                  <input id="pm-pub" type="text" value={formData.publication}
-                    onChange={(e) => setFormData((f) => ({ ...f, publication: e.target.value }))}
-                    placeholder="TechCrunch, Kompas.id…" className={INPUT_CLS} />
-                </div>
+      {/* Loading skeleton */}
+      {loading && !loadError && <RowsSkeleton />}
 
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="pm-date">Publication Date</label>
-                  <input id="pm-date" type="date" value={formData.publication_date}
-                    onChange={(e) => setFormData((f) => ({ ...f, publication_date: e.target.value }))}
-                    className={INPUT_CLS} />
-                </div>
+      {/* Empty state */}
+      {!loading && !loadError && mentions.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-4">
+          <p className="text-sm text-slate-500">
+            No press mentions yet. Paste a news or social URL above, or add one by hand.
+          </p>
+        </div>
+      )}
 
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="pm-url">Article URL</label>
-                  <input id="pm-url" type="url" value={formData.publication_url}
-                    onChange={(e) => setFormData((f) => ({ ...f, publication_url: e.target.value }))}
-                    placeholder="https://…" className={INPUT_CLS} />
+      {/* Rows */}
+      {!loading && !loadError && mentions.length > 0 && (
+        visibleMentions.length > 0 ? (
+          <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            {visibleMentions.map((mention) => {
+              const domain = mention.publication_url ? getDomain(mention.publication_url) : null;
+              const faviconUrl = domain ? `https://www.google.com/s2/favicons?sz=32&domain_url=https://${domain}` : null;
+              return (
+                <div key={mention.id} className="flex items-center gap-4 px-4 py-3 sm:px-5">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100">
+                    {mention.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={mention.image_url} alt="" className="h-full w-full object-cover"
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                    ) : faviconUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={faviconUrl} alt="" className="h-5 w-5 object-contain"
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                    ) : (
+                      <Newspaper className="h-5 w-5 text-slate-400" aria-hidden />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-semibold text-slate-900">{mention.title}</p>
+                      {mention.is_featured && (
+                        <span className="shrink-0 text-xs font-medium text-emerald-700">Featured</span>
+                      )}
+                    </div>
+                    <p className="truncate text-xs text-slate-500">
+                      {mention.publication || domain || "Unknown publication"}
+                      {mention.publication_date ? ` · ${formatDate(mention.publication_date)}` : ""}
+                      {mention.social_username ? ` · ${mention.social_username}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      onClick={() => handleToggleFeatured(mention)}
+                      aria-label={mention.is_featured ? "Remove from featured" : "Mark as featured"}
+                      title={mention.is_featured ? "Remove from featured" : "Mark as featured"}
+                      className={iconButton}
+                    >
+                      <Star
+                        className={cn("h-4 w-4", mention.is_featured ? "fill-amber-400 text-amber-400" : "text-slate-400")}
+                        aria-hidden
+                      />
+                    </button>
+                    <button onClick={() => openEdit(mention)} className={cn(rowTextButton, "text-slate-600 hover:bg-slate-50 hover:text-slate-900")}>
+                      Edit
+                    </button>
+                    <button onClick={() => handleDelete(mention.id)} className={cn(rowTextButton, "text-rose-600 hover:bg-rose-50")}>
+                      Delete
+                    </button>
+                  </div>
                 </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-4">
+            <p className="text-sm text-slate-500">No press mentions match your search.</p>
+          </div>
+        )
+      )}
 
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="pm-excerpt">Excerpt</label>
-                  <textarea id="pm-excerpt" value={formData.excerpt} rows={3}
-                    onChange={(e) => setFormData((f) => ({ ...f, excerpt: e.target.value }))}
-                    placeholder="Short quote or summary…" className={INPUT_CLS} />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="pm-img">Cover Image URL</label>
-                  <input id="pm-img" type="url" value={formData.image_url}
-                    onChange={(e) => setFormData((f) => ({ ...f, image_url: e.target.value }))}
-                    placeholder="https://…" className={INPUT_CLS} />
-                  {formData.image_url && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={formData.image_url} alt="preview"
-                      className="mt-2 h-24 w-full rounded-lg object-cover"
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+      {/* Add and edit modal */}
+      {(editingMention || creating) && (
+        <AdminModal
+          title={creating ? "Add press mention" : "Edit press mention"}
+          description={creating ? "Type the details of the article or post yourself." : "Adjust any details that were extracted from the link."}
+          onClose={handleCancel}
+          size="lg"
+          sections={FORM_SECTIONS}
+          dirty={dirty}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => void handleCancel()}
+                disabled={saving}
+                className="h-10 rounded-lg px-4 text-sm font-medium text-slate-600 transition hover:text-slate-900 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                {saving ? "Saving..." : "Save changes"}
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-6">
+            <FormSection id="pm-article" title="Article">
+              <div className="space-y-4">
+                <AdminField id="pm-title" label="Title" required error={errors.title}>
+                  {({ id, describedBy, invalid }) => (
+                    <input
+                      id={id}
+                      type="text"
+                      value={formData.title}
+                      onChange={(e) => {
+                        setFormData((f) => ({ ...f, title: e.target.value }));
+                        clearError("title");
+                      }}
+                      aria-describedby={describedBy}
+                      aria-invalid={invalid}
+                      disabled={saving}
+                      className={cn(inputClass, invalid && invalidClass)}
+                    />
                   )}
-                </div>
+                </AdminField>
 
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="pm-username">
-                    Social Username
-                  </label>
-                  <input id="pm-username" type="text" value={formData.social_username || ""}
-                    onChange={(e) => setFormData((f) => ({ ...f, social_username: e.target.value }))}
-                    placeholder="@username (optional — for social media posts)" className={INPUT_CLS} />
-                </div>
+                <AdminField id="pm-excerpt" label="Excerpt" optional hint="A short quote or summary shown with the mention.">
+                  {({ id, describedBy }) => (
+                    <textarea
+                      id={id}
+                      value={formData.excerpt}
+                      onChange={(e) => setFormData((f) => ({ ...f, excerpt: e.target.value }))}
+                      rows={3}
+                      aria-describedby={describedBy}
+                      disabled={saving}
+                      className={textareaClass}
+                    />
+                  )}
+                </AdminField>
               </div>
+            </FormSection>
 
-              <label className="flex cursor-pointer items-center gap-3">
-                <input type="checkbox" checked={formData.is_featured}
-                  onChange={(e) => setFormData((f) => ({ ...f, is_featured: e.target.checked }))}
-                  className="h-4 w-4 cursor-pointer rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
-                <span className="text-sm font-medium text-slate-700">Mark as Featured</span>
-              </label>
+            <FormSection id="pm-publication" title="Publication">
+              <div className="grid gap-4 md:grid-cols-2">
+                <AdminField id="pm-pub" label="Publication" required error={errors.publication} hint="Who published it, e.g. TechCrunch or Kompas.id." className="md:col-span-2">
+                  {({ id, describedBy, invalid }) => (
+                    <input
+                      id={id}
+                      type="text"
+                      value={formData.publication}
+                      onChange={(e) => {
+                        setFormData((f) => ({ ...f, publication: e.target.value }));
+                        clearError("publication");
+                      }}
+                      aria-describedby={describedBy}
+                      aria-invalid={invalid}
+                      disabled={saving}
+                      className={cn(inputClass, invalid && invalidClass)}
+                    />
+                  )}
+                </AdminField>
 
-              <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => setEditingMention(null)}
-                  className="rounded-full border border-slate-200 px-5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
-                  Cancel
-                </button>
-                <button type="button" onClick={handleSave} disabled={saving}
-                  className="rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:opacity-60">
-                  {saving ? "Saving…" : "Save Changes"}
-                </button>
+                <AdminField id="pm-url" label="Article URL" optional hint="Link to the original article or post.">
+                  {({ id, describedBy }) => (
+                    <input
+                      id={id}
+                      type="url"
+                      value={formData.publication_url}
+                      onChange={(e) => setFormData((f) => ({ ...f, publication_url: e.target.value }))}
+                      aria-describedby={describedBy}
+                      disabled={saving}
+                      className={inputClass}
+                    />
+                  )}
+                </AdminField>
+
+                <AdminField id="pm-date" label="Publication date" optional hint="Shown next to the mention on your site.">
+                  {({ id, describedBy }) => (
+                    <input
+                      id={id}
+                      type="date"
+                      value={formData.publication_date}
+                      onChange={(e) => setFormData((f) => ({ ...f, publication_date: e.target.value }))}
+                      aria-describedby={describedBy}
+                      disabled={saving}
+                      className={inputClass}
+                    />
+                  )}
+                </AdminField>
+
+                <AdminField id="pm-username" label="Social username" optional hint="Shown for social media posts, e.g. @username." className="md:col-span-2">
+                  {({ id, describedBy }) => (
+                    <input
+                      id={id}
+                      type="text"
+                      value={formData.social_username || ""}
+                      onChange={(e) => setFormData((f) => ({ ...f, social_username: e.target.value }))}
+                      aria-describedby={describedBy}
+                      disabled={saving}
+                      className={inputClass}
+                    />
+                  )}
+                </AdminField>
               </div>
-            </div>
-          </AdminModal>
-        )}
-      </AnimatePresence>
+            </FormSection>
+
+            <FormSection id="pm-image" title="Image">
+              <div className="space-y-4">
+                <AdminField id="pm-img" label="Cover image URL" optional hint="Shown as the card image for this mention.">
+                  {({ id, describedBy }) => (
+                    <input
+                      id={id}
+                      type="url"
+                      value={formData.image_url}
+                      onChange={(e) => setFormData((f) => ({ ...f, image_url: e.target.value }))}
+                      aria-describedby={describedBy}
+                      disabled={saving}
+                      className={inputClass}
+                    />
+                  )}
+                </AdminField>
+                {formData.image_url && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={formData.image_url} alt="Cover image preview"
+                    className="h-40 w-full max-w-sm rounded-lg border border-slate-200 object-cover"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                )}
+              </div>
+            </FormSection>
+
+            <FormSection id="pm-visibility" title="Visibility">
+              <ToggleRow
+                label="Featured"
+                description="Highlights this mention on your press page."
+                checked={formData.is_featured}
+                onChange={(checked) => setFormData((f) => ({ ...f, is_featured: checked }))}
+                disabled={saving}
+              />
+            </FormSection>
+          </div>
+        </AdminModal>
+      )}
     </div>
   );
 };

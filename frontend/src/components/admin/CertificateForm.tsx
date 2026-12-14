@@ -6,17 +6,23 @@ import {
   Cpu,
   GraduationCap,
   Languages,
+  Loader2,
   ShieldCheck,
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import AdminModal from "@/components/admin/AdminModal";
 import ImageMediaField from "@/components/admin/ImageMediaField";
+import AdminField from "@/components/admin/form/AdminField";
+import FormSection from "@/components/admin/form/FormSection";
+import {
+  inputClass,
+  textareaClass,
+  selectClass,
+  invalidClass,
+} from "@/components/admin/form/styles";
+import { useConfirm } from "@/components/admin/ConfirmProvider";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { CertificateBase, CertificateResponse } from "@/services/api";
 import {
@@ -30,45 +36,42 @@ import {
 } from "@/lib/certificateMeta";
 
 const copy = {
-  addTitle: "Add Certificate",
-  editTitle: "Edit Certificate",
+  addTitle: "Add certificate",
+  editTitle: "Edit certificate",
   description:
-    "Choose a certificate type first. The form reveals the most important fields for that credential category.",
-  sections: {
-    type: "Certificate Type",
-    core: "Core Credential Details",
-    specific: "Type-Specific Details",
-    media: "Certificate Visual",
-    summary: "Context and Notes",
-  },
+    "Pick a certificate type first. The form shows the most useful fields for that credential category.",
   fields: {
     title: "Title",
-    certificateType: "Certificate Type",
-    customTypeLabel: "Custom Type Label",
+    customTypeLabel: "Custom type label",
     issuer: "Issuer",
     authority: "Authority",
-    issueDate: "Issue Date",
-    expiryDate: "Expiry Date",
-    credentialStatus: "Credential Status",
+    issueDate: "Issue date",
+    expiryDate: "Expiry date",
+    credentialStatus: "Credential status",
     credentialId: "Credential ID",
     credentialUrl: "Credential URL",
     specialization: "Specialization",
     level: "Level",
     result: "Result",
-    learningHours: "Learning Hours",
+    learningHours: "Learning hours",
     skills: "Skills",
     region: "Region",
-    customDetails: "Custom Details",
-    imageUrl: "Image URL",
+    customDetails: "Custom details",
     description: "Description",
   },
   actions: {
     cancel: "Cancel",
-    save: "Save Certificate",
+    save: "Save certificate",
   },
   hints: {
     statusAuto:
-      "Auto mode derives status from dates: future issue date = In progress, past expiry = Expired, future expiry = Active, no expiry = Does not expire.",
+      "Auto derives status from dates: future issue date = In progress, past expiry = Expired, future expiry = Active, no expiry = Does not expire.",
+    issuer: "Organization or platform that issued the credential.",
+    issueDate: "Shown with the credential on the site.",
+    credentialUrl: "Link a visitor can open to verify this credential.",
+    expiryDate: "Leave empty if the credential does not expire.",
+    skills: "Comma separated, shown with the certificate.",
+    description: "A sentence or two about what the credential covers.",
   },
   toggles: {
     toManual: "Switch to manual",
@@ -90,6 +93,14 @@ const copy = {
     description: "Highlight practical outcomes, projects, or capability gained.",
   },
 };
+
+const FORM_SECTIONS = [
+  { id: "certificate-type", label: "Type" },
+  { id: "certificate-details", label: "Details" },
+  { id: "certificate-specifics", label: "Type specifics" },
+  { id: "certificate-media", label: "Image" },
+  { id: "certificate-notes", label: "Notes" },
+];
 
 const TYPE_ICONS: Record<CertificateTypeValue, LucideIcon> = {
   professional: Award,
@@ -159,14 +170,18 @@ const DEFAULT_FORM_DATA: CertificateBase = {
 
 interface CertificateFormProps {
   certificate?: CertificateResponse | null;
-  onSave: (certificate: CertificateBase) => void;
+  onSave: (certificate: CertificateBase) => void | Promise<void>;
   onCancel: () => void;
 }
 
 const CertificateForm: React.FC<CertificateFormProps> = ({ certificate, onSave, onCancel }) => {
   const { toast } = useToast();
+  const confirmDialog = useConfirm();
   const [formData, setFormData] = useState<CertificateBase>(DEFAULT_FORM_DATA);
   const [statusMode, setStatusMode] = useState<"auto" | "manual">("auto");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
     if (certificate) {
@@ -241,10 +256,20 @@ const CertificateForm: React.FC<CertificateFormProps> = ({ certificate, onSave, 
     return DYNAMIC_FIELDS_BY_TYPE[type] || DYNAMIC_FIELDS_BY_TYPE.other;
   }, [certificateTypeMeta.value]);
 
+  const clearError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
     const { id, value, type } = e.target;
+    setDirty(true);
 
     let nextValue: string | number | undefined = value;
     if (id === "learning_hours") {
@@ -258,95 +283,117 @@ const CertificateForm: React.FC<CertificateFormProps> = ({ certificate, onSave, 
       [id]: nextValue,
     }));
 
+    clearError(id);
+
     if (id === "credential_status") {
       setStatusMode("manual");
     }
   };
 
   const handleTypeSelection = (type: CertificateTypeValue) => {
+    setDirty(true);
     setFormData((prev) => ({
       ...prev,
       certificate_type: type,
       custom_type_label: type === "other" ? prev.custom_type_label : "",
     }));
+    if (type !== "other") {
+      clearError("custom_type_label");
+    }
+  };
+
+  const toggleStatusMode = () => {
+    setDirty(true);
+    setStatusMode((prev) => (prev === "auto" ? "manual" : "auto"));
   };
 
   const renderDynamicField = (field: DynamicFieldKey) => {
     if (field === "custom_details") {
       return (
-        <div key={field} className="sm:col-span-2">
-          <Label htmlFor={field} className="text-gray-700">
-            {copy.fields.customDetails}
-          </Label>
-          <Textarea
-            id={field}
-            value={formData.custom_details || ""}
-            onChange={handleChange}
-            rows={4}
-            className="mt-1"
-            placeholder={copy.placeholders.customDetails}
-          />
-        </div>
+        <AdminField key={field} id={field} label={copy.fields.customDetails} optional full>
+          {({ id, describedBy, invalid }) => (
+            <textarea
+              id={id}
+              aria-describedby={describedBy}
+              aria-invalid={invalid}
+              value={formData.custom_details || ""}
+              onChange={handleChange}
+              rows={4}
+              placeholder={copy.placeholders.customDetails}
+              className={cn(textareaClass, invalid && invalidClass)}
+            />
+          )}
+        </AdminField>
       );
     }
 
     if (field === "credential_status") {
       return (
-        <div key={field} className="sm:col-span-2">
-          <div className="flex items-center justify-between">
-            <Label htmlFor={field} className="text-gray-700">
-              {copy.fields.credentialStatus}
-            </Label>
+        <AdminField
+          key={field}
+          id={field}
+          label={copy.fields.credentialStatus}
+          full
+          trailing={
             <button
               type="button"
-              onClick={() => setStatusMode((prev) => (prev === "auto" ? "manual" : "auto"))}
-              className="text-xs font-semibold text-slate-600 underline-offset-2 transition hover:text-slate-900 hover:underline"
+              onClick={toggleStatusMode}
+              className="text-xs font-medium text-slate-500 underline-offset-2 transition hover:text-slate-900 hover:underline"
             >
               {statusMode === "auto" ? copy.toggles.toManual : copy.toggles.toAuto}
             </button>
-          </div>
-          <select
-            id={field}
-            value={statusMode === "auto" ? autoStatus : formData.credential_status || ""}
-            onChange={handleChange}
-            disabled={statusMode === "auto"}
-            className="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm focus:border-gray-400 focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100"
-          >
-            <option value="">Select status</option>
-            {CREDENTIAL_STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <p className="mt-1 text-xs text-slate-500">
-            {statusMode === "auto"
+          }
+          hint={
+            statusMode === "auto"
               ? `Auto status: ${getCredentialStatusLabel(autoStatus)}. ${copy.hints.statusAuto}`
-              : "Manual mode enabled. Status will not be changed automatically."}
-          </p>
-        </div>
+              : "Manual mode is on. The status will not change automatically."
+          }
+        >
+          {({ id, describedBy, invalid }) => (
+            <select
+              id={id}
+              aria-describedby={describedBy}
+              aria-invalid={invalid}
+              value={statusMode === "auto" ? autoStatus : formData.credential_status || ""}
+              onChange={handleChange}
+              disabled={statusMode === "auto"}
+              className={cn(selectClass, invalid && invalidClass)}
+            >
+              <option value="">Select status</option>
+              {CREDENTIAL_STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </AdminField>
       );
     }
 
     if (field === "skills") {
       return (
-        <div key={field} className="sm:col-span-2">
-          <Label htmlFor={field} className="text-gray-700">
-            {copy.fields.skills}
-          </Label>
-          <Input
-            id={field}
-            value={formData.skills || ""}
-            onChange={handleChange}
-            className="mt-1"
-            placeholder={copy.placeholders.skills}
-          />
-        </div>
+        <AdminField key={field} id={field} label={copy.fields.skills} optional hint={copy.hints.skills} full>
+          {({ id, describedBy, invalid }) => (
+            <input
+              id={id}
+              aria-describedby={describedBy}
+              aria-invalid={invalid}
+              value={formData.skills || ""}
+              onChange={handleChange}
+              placeholder={copy.placeholders.skills}
+              className={cn(inputClass, invalid && invalidClass)}
+            />
+          )}
+        </AdminField>
       );
     }
 
     const isNumberField = field === "learning_hours";
-    const fieldLabelMap: Record<Exclude<DynamicFieldKey, "credential_status" | "custom_details" | "skills" | "expiry_date">, string> = {
+    const fieldLabelMap: Record<
+      Exclude<DynamicFieldKey, "credential_status" | "custom_details" | "skills" | "expiry_date">,
+      string
+    > = {
       custom_type_label: copy.fields.customTypeLabel,
       specialization: copy.fields.specialization,
       level: copy.fields.level,
@@ -355,7 +402,10 @@ const CertificateForm: React.FC<CertificateFormProps> = ({ certificate, onSave, 
       region: copy.fields.region,
     };
 
-    const fieldPlaceholderMap: Record<Exclude<DynamicFieldKey, "credential_status" | "custom_details" | "skills" | "expiry_date">, string> = {
+    const fieldPlaceholderMap: Record<
+      Exclude<DynamicFieldKey, "credential_status" | "custom_details" | "skills" | "expiry_date">,
+      string
+    > = {
       custom_type_label: copy.placeholders.customTypeLabel,
       specialization: copy.placeholders.specialization,
       level: copy.placeholders.level,
@@ -367,52 +417,91 @@ const CertificateForm: React.FC<CertificateFormProps> = ({ certificate, onSave, 
     const value = formData[field];
 
     return (
-      <div key={field}>
-        <Label htmlFor={field} className="text-gray-700">
-          {fieldLabelMap[field as keyof typeof fieldLabelMap]}
-        </Label>
-        <Input
-          id={field}
-          type={isNumberField ? "number" : "text"}
-          value={typeof value === "number" ? value : value || ""}
-          onChange={handleChange}
-          className="mt-1"
-          min={isNumberField ? 0 : undefined}
-          placeholder={fieldPlaceholderMap[field as keyof typeof fieldPlaceholderMap]}
-        />
-      </div>
+      <AdminField
+        key={field}
+        id={field}
+        label={fieldLabelMap[field as keyof typeof fieldLabelMap]}
+        optional
+      >
+        {({ id, describedBy, invalid }) => (
+          <input
+            id={id}
+            aria-describedby={describedBy}
+            aria-invalid={invalid}
+            type={isNumberField ? "number" : "text"}
+            value={typeof value === "number" ? value : value || ""}
+            onChange={handleChange}
+            min={isNumberField ? 0 : undefined}
+            placeholder={fieldPlaceholderMap[field as keyof typeof fieldPlaceholderMap]}
+            className={cn(inputClass, invalid && invalidClass)}
+          />
+        )}
+      </AdminField>
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.title) {
+    if (isSaving) return;
+
+    const missing: string[] = [];
+    if (!formData.title.trim()) {
+      missing.push("title");
+    }
+    if (formData.certificate_type === "other" && !formData.custom_type_label?.trim()) {
+      missing.push("custom_type_label");
+    }
+
+    if (missing.length > 0) {
+      const labels: Record<string, string> = {
+        title: "Title",
+        custom_type_label: "Custom type label",
+      };
+      setFieldErrors(
+        missing.reduce<Record<string, string>>((acc, field) => {
+          acc[field] = `${labels[field] ?? field} is required.`;
+          return acc;
+        }, {})
+      );
       toast({
-        title: "Missing required fields",
-        description: "Title is required to save a certificate.",
+        title: `${missing.length} ${missing.length === 1 ? "field needs" : "fields need"} attention`,
+        description: `Please complete: ${missing.map((field) => labels[field] ?? field).join(", ")}.`,
         variant: "error",
+      });
+      requestAnimationFrame(() => {
+        const target = document.getElementById(missing[0]);
+        target?.scrollIntoView({ behavior: "smooth", block: "center" });
+        target?.focus();
       });
       return;
     }
 
-    if (formData.certificate_type === "other" && !formData.custom_type_label) {
-      toast({
-        title: "Missing custom type label",
-        description: "Please add a short name for your custom certificate type.",
-        variant: "error",
-      });
-      return;
-    }
+    setFieldErrors({});
 
     const payload: CertificateBase = {
       ...formData,
       credential_status:
-        statusMode === "auto"
-          ? autoStatus
-          : formData.credential_status || autoStatus,
+        statusMode === "auto" ? autoStatus : formData.credential_status || autoStatus,
     };
 
-    onSave(payload);
+    setIsSaving(true);
+    try {
+      await onSave(payload);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    if (dirty) {
+      const discard = await confirmDialog({
+        title: "Discard these changes?",
+        description: "What you entered in this form has not been saved.",
+        confirmLabel: "Discard",
+      });
+      if (!discard) return;
+    }
+    onCancel();
   };
 
   return (
@@ -420,22 +509,43 @@ const CertificateForm: React.FC<CertificateFormProps> = ({ certificate, onSave, 
       title={certificate ? copy.editTitle : copy.addTitle}
       description={copy.description}
       onClose={onCancel}
-      maxWidthClass="max-w-5xl"
+      size="lg"
+      sections={FORM_SECTIONS}
+      dirty={dirty && !isSaving}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={handleCancel}
+            disabled={isSaving}
+            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:text-slate-900 disabled:opacity-50"
+          >
+            {copy.actions.cancel}
+          </button>
+          <button
+            type="submit"
+            form="certificate-form"
+            disabled={isSaving}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isSaving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                Saving...
+              </>
+            ) : (
+              copy.actions.save
+            )}
+          </button>
+        </>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <section className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-slate-50 to-slate-100 p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-500">{copy.sections.type}</p>
-              <p className="mt-1 text-sm text-slate-600">
-                Most common credential groups and their important fields.
-              </p>
-            </div>
-            <Badge variant="outline" className="rounded-full border-slate-300 bg-white text-slate-700">
-              {copy.fields.certificateType}: {certificateTypeMeta.label}
-            </Badge>
-          </div>
-
+      <form id="certificate-form" onSubmit={handleSubmit} noValidate className="space-y-8">
+        <FormSection
+          id="certificate-type"
+          title="Certificate type"
+          description="Pick the closest match. It selects the most useful fields below."
+        >
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {CERTIFICATE_TYPE_OPTIONS.map((option) => {
               const Icon = TYPE_ICONS[option.value];
@@ -445,164 +555,189 @@ const CertificateForm: React.FC<CertificateFormProps> = ({ certificate, onSave, 
                   key={option.value}
                   type="button"
                   onClick={() => handleTypeSelection(option.value)}
-                  className={`rounded-xl border p-3 text-left transition ${
+                  aria-pressed={selected}
+                  className={cn(
+                    "rounded-lg border p-3 text-left transition",
                     selected
-                      ? "border-slate-900 bg-slate-900 text-white shadow-md"
+                      ? "border-slate-900 bg-slate-900 text-white"
                       : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"
-                  }`}
+                  )}
                 >
-                  <div className="flex items-center gap-2">
-                    <Icon className="h-4 w-4" />
-                    <p className="text-sm font-semibold">{option.label}</p>
-                  </div>
-                  <p className={`mt-1 text-xs ${selected ? "text-slate-200" : "text-slate-500"}`}>
+                  <span className="flex items-center gap-2">
+                    <Icon className="h-4 w-4" aria-hidden />
+                    <span className="text-sm font-semibold">{option.label}</span>
+                  </span>
+                  <span className={cn("mt-1 block text-xs", selected ? "text-slate-200" : "text-slate-500")}>
                     {option.description}
-                  </p>
+                  </span>
                 </button>
               );
             })}
           </div>
+          <p className="mt-3 text-xs text-slate-500">
+            Most useful for this type: {importantFieldLabels.join(", ")}.
+          </p>
+        </FormSection>
 
-          <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">Most Important Fields</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {importantFieldLabels.map((label) => (
-                <Badge key={label} variant="secondary" className="rounded-full">
-                  {label}
-                </Badge>
-              ))}
-            </div>
+        <FormSection id="certificate-details" title="Details">
+          <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+            <AdminField id="title" label={copy.fields.title} required error={fieldErrors.title}>
+              {({ id, describedBy, invalid }) => (
+                <input
+                  id={id}
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  value={formData.title}
+                  onChange={handleChange}
+                  placeholder={copy.placeholders.title}
+                  className={cn(inputClass, invalid && invalidClass)}
+                />
+              )}
+            </AdminField>
+
+            <AdminField id="issuer" label={copy.fields.issuer} optional hint={copy.hints.issuer}>
+              {({ id, describedBy, invalid }) => (
+                <input
+                  id={id}
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  value={formData.issuer || ""}
+                  onChange={handleChange}
+                  placeholder={copy.placeholders.issuer}
+                  className={cn(inputClass, invalid && invalidClass)}
+                />
+              )}
+            </AdminField>
+
+            <AdminField id="authority" label={copy.fields.authority} optional>
+              {({ id, describedBy, invalid }) => (
+                <input
+                  id={id}
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  value={formData.authority || ""}
+                  onChange={handleChange}
+                  placeholder={copy.placeholders.authority}
+                  className={cn(inputClass, invalid && invalidClass)}
+                />
+              )}
+            </AdminField>
+
+            <AdminField id="issue_date" label={copy.fields.issueDate} optional hint={copy.hints.issueDate}>
+              {({ id, describedBy, invalid }) => (
+                <input
+                  id={id}
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  type="date"
+                  value={formData.issue_date || ""}
+                  onChange={handleChange}
+                  className={cn(inputClass, invalid && invalidClass)}
+                />
+              )}
+            </AdminField>
+
+            <AdminField id="credential_id" label={copy.fields.credentialId} optional>
+              {({ id, describedBy, invalid }) => (
+                <input
+                  id={id}
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  value={formData.credential_id || ""}
+                  onChange={handleChange}
+                  placeholder={copy.placeholders.credentialId}
+                  className={cn(inputClass, invalid && invalidClass)}
+                />
+              )}
+            </AdminField>
+
+            <AdminField id="credential_url" label={copy.fields.credentialUrl} optional hint={copy.hints.credentialUrl}>
+              {({ id, describedBy, invalid }) => (
+                <input
+                  id={id}
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  value={formData.credential_url || ""}
+                  onChange={handleChange}
+                  placeholder={copy.placeholders.credentialUrl}
+                  className={cn(inputClass, invalid && invalidClass)}
+                />
+              )}
+            </AdminField>
           </div>
-        </section>
+        </FormSection>
 
-        <section className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-500">{copy.sections.core}</p>
+        <FormSection
+          id="certificate-specifics"
+          title="Type specifics"
+          description="These fields adapt to the certificate type you picked."
+        >
+          <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+            {dynamicFields.map((field) => {
+              if (field === "expiry_date") {
+                return (
+                  <AdminField
+                    key={field}
+                    id={field}
+                    label={copy.fields.expiryDate}
+                    optional
+                    hint={copy.hints.expiryDate}
+                  >
+                    {({ id, describedBy, invalid }) => (
+                      <input
+                        id={id}
+                        aria-describedby={describedBy}
+                        aria-invalid={invalid}
+                        type="date"
+                        value={formData.expiry_date || ""}
+                        onChange={handleChange}
+                        className={cn(inputClass, invalid && invalidClass)}
+                      />
+                    )}
+                  </AdminField>
+                );
+              }
+
+              return renderDynamicField(field);
+            })}
           </div>
+        </FormSection>
 
-          <div>
-            <Label htmlFor="title" className="text-gray-700">{copy.fields.title} *</Label>
-            <Input
-              id="title"
-              value={formData.title}
-              onChange={handleChange}
-              required
-              className="mt-1"
-              placeholder={copy.placeholders.title}
-            />
-          </div>
+        <FormSection id="certificate-media" title="Image">
+          <AdminField id="image_url" label="Certificate image" optional full>
+            {({ id }) => (
+              <ImageMediaField
+                id={id}
+                label=""
+                value={formData.image_url || ""}
+                onChange={(nextValue) => {
+                  setDirty(true);
+                  setFormData((prev) => ({ ...prev, image_url: nextValue }));
+                }}
+                previewAlt="Certificate preview"
+                uploadFolder="certificates"
+                previewHint="Use clear, readable images."
+              />
+            )}
+          </AdminField>
+        </FormSection>
 
-          <div>
-            <Label htmlFor="issuer" className="text-gray-700">{copy.fields.issuer}</Label>
-            <Input
-              id="issuer"
-              value={formData.issuer || ""}
-              onChange={handleChange}
-              className="mt-1"
-              placeholder={copy.placeholders.issuer}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="authority" className="text-gray-700">{copy.fields.authority}</Label>
-            <Input
-              id="authority"
-              value={formData.authority || ""}
-              onChange={handleChange}
-              className="mt-1"
-              placeholder={copy.placeholders.authority}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="issue_date" className="text-gray-700">{copy.fields.issueDate}</Label>
-            <Input id="issue_date" type="date" value={formData.issue_date || ""} onChange={handleChange} className="mt-1" />
-          </div>
-
-          <div>
-            <Label htmlFor="credential_id" className="text-gray-700">{copy.fields.credentialId}</Label>
-            <Input
-              id="credential_id"
-              value={formData.credential_id || ""}
-              onChange={handleChange}
-              className="mt-1"
-              placeholder={copy.placeholders.credentialId}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="credential_url" className="text-gray-700">{copy.fields.credentialUrl}</Label>
-            <Input
-              id="credential_url"
-              value={formData.credential_url || ""}
-              onChange={handleChange}
-              className="mt-1"
-              placeholder={copy.placeholders.credentialUrl}
-            />
-          </div>
-        </section>
-
-        <section className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-500">{copy.sections.specific}</p>
-          </div>
-
-          {dynamicFields.map((field) => {
-            if (field === "expiry_date") {
-              return (
-                <div key={field}>
-                  <Label htmlFor="expiry_date" className="text-gray-700">
-                    {copy.fields.expiryDate}
-                  </Label>
-                  <Input
-                    id="expiry_date"
-                    type="date"
-                    value={formData.expiry_date || ""}
-                    onChange={handleChange}
-                    className="mt-1"
-                  />
-                </div>
-              );
-            }
-
-            return renderDynamicField(field);
-          })}
-        </section>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.15em] text-slate-500">{copy.sections.media}</p>
-
-          <ImageMediaField
-            id="image_url"
-            label={copy.fields.imageUrl}
-            value={formData.image_url || ""}
-            onChange={(nextValue) => setFormData((prev) => ({ ...prev, image_url: nextValue }))}
-            previewAlt="Certificate preview"
-            uploadFolder="certificates"
-            previewHint="Use clear, readable images."
-          />
-        </section>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.15em] text-slate-500">{copy.sections.summary}</p>
-
-          <div>
-            <Label htmlFor="description" className="text-gray-700">{copy.fields.description}</Label>
-            <Textarea
-              id="description"
-              value={formData.description || ""}
-              onChange={handleChange}
-              rows={4}
-              className="mt-1"
-              placeholder={copy.placeholders.description}
-            />
-          </div>
-        </section>
-
-          <div className="mt-6 flex justify-end gap-4">
-            <Button type="button" variant="outline" onClick={onCancel}>{copy.actions.cancel}</Button>
-            <Button type="submit">{copy.actions.save}</Button>
-          </div>
+        <FormSection id="certificate-notes" title="Notes">
+          <AdminField id="description" label={copy.fields.description} optional hint={copy.hints.description} full>
+            {({ id, describedBy, invalid }) => (
+              <textarea
+                id={id}
+                aria-describedby={describedBy}
+                aria-invalid={invalid}
+                value={formData.description || ""}
+                onChange={handleChange}
+                rows={4}
+                placeholder={copy.placeholders.description}
+                className={cn(textareaClass, invalid && invalidClass)}
+              />
+            )}
+          </AdminField>
+        </FormSection>
       </form>
     </AdminModal>
   );
