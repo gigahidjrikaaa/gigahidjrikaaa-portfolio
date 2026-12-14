@@ -28,10 +28,10 @@ Use authentic visuals (real project/product imagery and personal assets) over ge
 
 ## Brand & Visual Identity (verified against code, Oct 2026)
 
-### Logo — "The Prompt G" (rebuilt Dec 2026)
-- Concept (`src/components/Logo.tsx`): a geometric **G** whose bar carries on, after a short gap, as an **emerald underscore**. It reads as a command prompt waiting for input. One shape, one accent, nothing else. Aim: "subtle hardcore dev".
-- The G is `currentColor`; the underscore is `var(--accent-color, #10b981)`. On hover of the surrounding link (which needs the `group` class) the underscore blinks like a cursor (`.logo-cursor` in `globals.css`; disabled by the global reduced-motion rule).
-- Favicon: `src/app/icon.svg` and `public/logo.svg`, white mark + emerald underscore on a black rounded tile (`#0A0A0A`, 22 radius).
+### Logo — "The GHA Ball" (rebuilt Dec 2026)
+- Concept (`src/components/Logo.tsx`): a ball drawn the Dribbble way, with a ring and curved seams, that hides three initials. The **ring** is open on the right (**G**). A **peak with two legs** stands inside it (**A**); those legs are the uprights of an **H**, and its bar, in emerald, is also the G's bar. One shape, one accent, nothing else.
+- The ring and peak are `currentColor`; the crossbar is `var(--accent-color, #10b981)`. Stroke width 8 on a 100 unit box, butt caps, round join at the peak. No hover animation.
+- Favicon: `src/app/icon.svg` and `public/logo.svg`, white ring and peak + emerald crossbar on a black rounded tile (`#0A0A0A`, 22 radius).
 - **The `Logo` component is the only brand mark**: Navbar (h-7), Footer (h-8 + "Giga Hidjrika" wordmark) and the admin shell header (h-9). Never substitute text tiles ("GH") or bracket wordmarks ("[GigaDev]") for it.
 
 ### Typography

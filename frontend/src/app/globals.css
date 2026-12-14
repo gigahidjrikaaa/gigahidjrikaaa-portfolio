@@ -79,16 +79,6 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
-/* Brand mark: the underscore blinks like a cursor while its link is hovered. */
-@keyframes logo-blink {
-  0%, 55% { opacity: 1; }
-  56%, 100% { opacity: 0; }
-}
-.group:hover .logo-cursor,
-a:focus-visible .logo-cursor {
-  animation: logo-blink 1.1s step-end infinite;
-}
-
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
