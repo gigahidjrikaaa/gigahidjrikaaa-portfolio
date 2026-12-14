@@ -41,7 +41,7 @@ const Navbar = () => {
   // --- Active section tracking via IntersectionObserver ---
   useEffect(() => {
     if (pathname !== '/') return;
-    const sectionIds = ['about', 'experience', 'projects', 'skills', 'articles', 'contact'];
+    const sectionIds = ['about', 'experience', 'projects', 'skills'];
     const observers: IntersectionObserver[] = [];
 
     sectionIds.forEach((id) => {
@@ -64,11 +64,11 @@ const Navbar = () => {
     brand: 'Giga Hidjrika',
     openMenu: 'Open main menu',
     navLabel: 'Primary',
-    cta: 'Get in Touch',
-    adminBadge: 'Logged in as Admin',
+    cta: 'Get in touch',
+    adminBadge: 'Logged in as admin',
     links: {
       about: 'About', experience: 'Experience', projects: 'Projects',
-      skills: 'Skills', blog: 'Blog', contact: 'Contact', admin: 'Admin',
+      skills: 'Skills', blog: 'Blog', admin: 'Admin',
     },
   };
 
@@ -78,7 +78,6 @@ const Navbar = () => {
     { name: copy.links.projects,   href: '/#projects',   sectionId: 'projects' },
     { name: copy.links.skills,     href: '/#skills',     sectionId: 'skills' },
     { name: copy.links.blog,       href: '/blog',       sectionId: null },
-    { name: copy.links.contact,    href: '/#contact',    sectionId: 'contact' },
   ];
 
   const allLinks: Array<{ name: string; href: string; sectionId: string | null; isAdmin?: boolean }> = [...navLinks];
@@ -120,9 +119,9 @@ const Navbar = () => {
         <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           {/* Logo */}
           <div className="flex items-center gap-4">
-            <Link href="/" className="flex items-center gap-2.5 group" aria-label="Giga Hidjrika — home">
-              <Logo className="h-7 w-7 text-zinc-900 transition-transform duration-300 group-hover:rotate-[30deg]" />
-              <span className="text-[15px] font-medium tracking-tight text-zinc-900 transition-colors hidden sm:block">
+            <Link href="/" className="flex items-center gap-2.5 group" aria-label="Giga Hidjrika home">
+              <Logo className="h-7 w-7 text-zinc-900" />
+              <span className="text-[15px] font-medium tracking-tight text-zinc-900 hidden sm:block">
                 {copy.brand}
               </span>
             </Link>
@@ -137,7 +136,7 @@ const Navbar = () => {
                   key={link.name}
                   href={link.href}
                   className={[
-                    'relative text-[13px] font-medium uppercase tracking-[0.08em] transition-colors duration-200 flex items-center gap-1.5',
+                    'relative text-sm font-medium transition-colors duration-200 flex items-center gap-1.5',
                     active
                       ? 'text-zinc-900'
                       : 'text-zinc-500 hover:text-zinc-900',
@@ -159,7 +158,7 @@ const Navbar = () => {
           <div className="hidden md:flex items-center gap-4">
             {isAdmin && (
               <div
-                className="flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium uppercase tracking-widest text-emerald-700"
+                className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700"
                 title={copy.adminBadge}
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
@@ -168,7 +167,7 @@ const Navbar = () => {
             )}
             <Link
               href="/#contact"
-              className="inline-flex items-center justify-center rounded-lg bg-zinc-900 px-5 py-2.5 text-[13px] font-medium uppercase tracking-[0.08em] text-white hover:bg-zinc-800 transition-colors duration-150"
+              className="inline-flex items-center justify-center rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-zinc-800 transition-colors duration-150"
             >
               {copy.cta}
             </Link>
@@ -214,9 +213,9 @@ const Navbar = () => {
           >
             <div className="px-4 pb-6 pt-4 space-y-2">
               {isAdmin && (
-                <div className="mb-4 flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium uppercase tracking-[0.1em] text-emerald-700">
+                <div className="mb-4 flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
                   <ShieldCheck className="h-4 w-4" />
-                  <span>Logged in as Admin</span>
+                  <span>Logged in as admin</span>
                 </div>
               )}
               <div className="flex flex-col space-y-1">
@@ -228,7 +227,7 @@ const Navbar = () => {
                       href={link.href}
                       onClick={() => setIsMobileMenuOpen(false)}
                       className={[
-                        'flex items-center gap-2 px-3 py-3 rounded-lg text-sm font-medium uppercase tracking-[0.1em] transition-colors duration-150',
+                        'flex items-center gap-2 px-3 py-3 rounded-lg text-sm font-medium transition-colors duration-150',
                         active
                           ? 'text-zinc-900 bg-zinc-100/80'
                           : 'text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50',
@@ -244,7 +243,7 @@ const Navbar = () => {
                 <Link
                   href="/#contact"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex w-full items-center justify-center rounded-lg bg-zinc-900 px-4 py-3 text-sm font-medium uppercase tracking-[0.1em] text-white hover:bg-zinc-800 transition-colors"
+                  className="flex w-full items-center justify-center rounded-lg bg-zinc-900 px-4 py-3 text-sm font-medium text-white hover:bg-zinc-800 transition-colors"
                 >
                   {copy.cta}
                 </Link>

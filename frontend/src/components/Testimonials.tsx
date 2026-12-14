@@ -1,22 +1,17 @@
 "use client";
 
-import { motion, useReducedMotion, AnimatePresence } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { Star } from "lucide-react";
-import LoadingAnimation from "@/components/ui/LoadingAnimation";
-import ErrorState from "@/components/ui/ErrorState";
 import { useApiData } from "@/hooks/useApiData";
 import { apiService, TestimonialResponse } from "@/services/api";
 
 // ─── Copy ─────────────────────────────────────────────────────────────────────
 
 const copy = {
-  eyebrow: "Social Proof",
   title: "Kind words",
   subtitle: "Words from people I've built, shipped, and learned with.",
-  loading: "Loading testimonials...",
-  empty: "No testimonials yet — be the first.",
   ctaText: "Worked with me?",
   ctaLink: "Vouch for Giga",
 };
@@ -102,7 +97,7 @@ function FeaturedCard({ item, reduceMotion }: { item: TestimonialResponse; reduc
             </p>
             <p className="mt-0.5 text-xs text-zinc-400">
               {item.role}
-              {item.company && ` · ${item.company}`}
+              {item.company && `, ${item.company}`}
             </p>
           </div>
           {item.rating ? <Stars rating={item.rating} onDark /> : null}
@@ -169,7 +164,7 @@ function TestimonialCard({ item, reduceMotion, delay }: { item: TestimonialRespo
           </p>
           <p className="text-[11px] text-zinc-500">
             {item.role}
-            {item.company && ` · ${item.company}`}
+            {item.company && `, ${item.company}`}
           </p>
         </div>
       </figcaption>
@@ -181,15 +176,19 @@ function TestimonialCard({ item, reduceMotion, delay }: { item: TestimonialRespo
 
 const Testimonials = () => {
   const reduceMotion = useReducedMotion();
-  const { data: testimonialsData, loading, error, retry } = useApiData<TestimonialResponse[]>(() => apiService.getTestimonials());
+  const { data: testimonialsData } = useApiData<TestimonialResponse[]>(() => apiService.getTestimonials());
   const testimonials = testimonialsData ?? [];
+
+  // No testimonials (still loading, errored, or empty): render nothing at all
+  // so the homepage never shows an empty section shell.
+  if (testimonials.length === 0) return null;
 
   const [featured, ...rest] = testimonials;
 
   return (
     <section
       id="testimonials"
-      className="relative overflow-hidden bg-zinc-50 py-24 md:py-32"
+      className="relative bg-zinc-50 py-24 md:py-32"
     >
       <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
@@ -200,50 +199,31 @@ const Testimonials = () => {
           transition={{ duration: 0.6, ease: "easeOut" }}
           className="mb-14 max-w-2xl"
         >
-          <span className="text-xs font-semibold uppercase tracking-[0.25em] text-zinc-500">
-            {copy.eyebrow}
-          </span>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-zinc-900 sm:text-4xl lg:text-5xl">
+          <h2 className="text-3xl font-semibold tracking-tight text-zinc-900 sm:text-4xl lg:text-5xl">
             {copy.title}
           </h2>
-          <p className="mt-4 text-base text-zinc-600">
+          <p className="mt-4 max-w-[60ch] text-base text-zinc-600 leading-relaxed">
             {copy.subtitle}
           </p>
         </motion.div>
 
         {/* Content */}
-        <AnimatePresence>
-          {loading ? (
-            <div className="mt-12">
-              <LoadingAnimation label={copy.loading} />
-            </div>
-          ) : error ? (
-            <ErrorState
-              title="Testimonials couldn't load"
-              message={error}
-              onRetry={retry}
-            />
-          ) : testimonials.length === 0 ? (
-            <p className="mt-12 text-zinc-500">{copy.empty}</p>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {/* Featured card always spans full width */}
-              {featured && (
-                <FeaturedCard item={featured} reduceMotion={reduceMotion ?? false} />
-              )}
-
-              {/* Remaining cards fill the grid */}
-              {rest.map((item, idx) => (
-                <TestimonialCard
-                  key={item.id}
-                  item={item}
-                  reduceMotion={reduceMotion ?? false}
-                  delay={idx * 0.08}
-                />
-              ))}
-            </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Featured card always spans full width */}
+          {featured && (
+            <FeaturedCard item={featured} reduceMotion={reduceMotion ?? false} />
           )}
-        </AnimatePresence>
+
+          {/* Remaining cards fill the grid */}
+          {rest.map((item, idx) => (
+            <TestimonialCard
+              key={item.id}
+              item={item}
+              reduceMotion={reduceMotion ?? false}
+              delay={idx * 0.08}
+            />
+          ))}
+        </div>
 
         {/* CTA */}
         <motion.div
@@ -256,7 +236,7 @@ const Testimonials = () => {
           <p className="text-sm text-zinc-500">{copy.ctaText}</p>
           <Link
             href="/vouch"
-            className="inline-flex items-center gap-2 rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white transition hover:bg-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-900/40 focus-visible:ring-offset-2"
+            className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-6 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-900/40 focus-visible:ring-offset-2"
           >
             {copy.ctaLink}
           </Link>

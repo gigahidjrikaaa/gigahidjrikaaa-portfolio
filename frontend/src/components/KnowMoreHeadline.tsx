@@ -6,7 +6,7 @@ import { EASE_OUT } from "@/lib/motion";
 
 const words = [
   { text: "Know", className: "text-zinc-900" },
-  { text: "more", className: "text-zinc-400" },
+  { text: "more", className: "text-zinc-900" },
 ];
 
 /**

@@ -8,11 +8,9 @@ import { ArrowUpRight, ExternalLink, Newspaper } from "lucide-react";
 import { EASE_OUT } from "@/lib/motion";
 import { formatPostDate, parseList, postExcerpt } from "@/lib/blogContent";
 
-/** Branded stand-in for posts without a cover: faint orbit rings + icon. */
+/** Quiet stand-in for posts without a cover. */
 const CoverPlaceholder = () => (
-  <div className="relative flex h-full w-full items-center justify-center bg-gradient-to-br from-zinc-50 to-zinc-100">
-    <div aria-hidden className="absolute left-[12%] top-[18%] h-28 w-28 rounded-full border border-zinc-200" />
-    <div aria-hidden className="absolute bottom-[14%] right-[16%] h-16 w-16 rounded-full border border-dashed border-zinc-200" />
+  <div className="flex h-full w-full items-center justify-center bg-zinc-100">
     <Newspaper className="h-9 w-9 text-zinc-300" />
   </div>
 );
@@ -32,7 +30,7 @@ const CardBody = ({ post, preview }: Pick<BlogCardProps, "post" | "preview">) =>
     <>
       <div
         data-preview-field="cover_image_url"
-        className="relative aspect-[16/9] w-full overflow-hidden bg-gray-100"
+        className="relative aspect-[16/9] w-full overflow-hidden bg-zinc-100"
       >
         {post.cover_image_url ? (
           <Image
@@ -60,7 +58,7 @@ const CardBody = ({ post, preview }: Pick<BlogCardProps, "post" | "preview">) =>
           {post.category && (
             <span
               data-preview-field="category"
-              className="rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-gray-900 shadow"
+              className="rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-zinc-900 shadow"
             >
               {post.category}
             </span>
@@ -71,7 +69,7 @@ const CardBody = ({ post, preview }: Pick<BlogCardProps, "post" | "preview">) =>
           <div className="absolute right-4 top-4">
             <span
               data-preview-field="external_source"
-              className="inline-flex items-center gap-1 rounded-full bg-gray-900/80 px-3 py-1 text-xs font-semibold text-white shadow backdrop-blur-sm"
+              className="inline-flex items-center gap-1 rounded-full bg-zinc-900/80 px-3 py-1 text-xs font-semibold text-white shadow backdrop-blur-sm"
             >
               {post.external_source || "External"} <ExternalLink className="h-3 w-3" />
             </span>
@@ -80,23 +78,20 @@ const CardBody = ({ post, preview }: Pick<BlogCardProps, "post" | "preview">) =>
       </div>
 
       <div className="flex flex-1 flex-col p-6">
-        <div className="flex items-center gap-3 text-xs text-gray-500">
+        <div className="flex items-center gap-2.5 text-xs text-zinc-500">
           {publishedAt && <span>{publishedAt}</span>}
           {post.reading_time_minutes ? (
-            <>
-              <span aria-hidden>·</span>
-              <span className="tabular-nums">{post.reading_time_minutes} min read</span>
-            </>
+            <span className="tabular-nums">{post.reading_time_minutes} min read</span>
           ) : null}
         </div>
         <h3
           data-preview-field="title"
-          className="mt-3 text-lg font-semibold leading-snug tracking-tight text-gray-900"
+          className="mt-3 text-lg font-semibold leading-snug tracking-tight text-zinc-900"
         >
           {post.title}
         </h3>
         {postExcerpt(post) && (
-          <p data-preview-field="excerpt" className="mt-3 text-sm text-gray-600 line-clamp-3">
+          <p data-preview-field="excerpt" className="mt-3 text-sm text-zinc-600 line-clamp-3">
             {postExcerpt(post)}
           </p>
         )}
@@ -104,14 +99,14 @@ const CardBody = ({ post, preview }: Pick<BlogCardProps, "post" | "preview">) =>
         {tags.length > 0 && (
           <div data-preview-field="tags" className="mt-4 flex flex-wrap gap-2">
             {tags.slice(0, 3).map((tag) => (
-              <span key={tag} className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-600">
+              <span key={tag} className="rounded-full bg-zinc-100 px-3 py-1 text-xs text-zinc-600">
                 #{tag}
               </span>
             ))}
           </div>
         )}
 
-        <div className="mt-auto flex items-center gap-1.5 pt-6 text-sm font-semibold text-gray-900">
+        <div className="mt-auto flex items-center gap-1.5 pt-6 text-sm font-semibold text-zinc-900">
           {isExternal ? (
             <>
               Read on {post.external_source || "External Site"}
@@ -132,7 +127,7 @@ const CardBody = ({ post, preview }: Pick<BlogCardProps, "post" | "preview">) =>
 const BlogCard = ({ post, preview = false }: BlogCardProps) => {
   const isExternal = post.is_external && post.external_url;
   const sharedClass =
-    "group flex h-full flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg";
+    "group flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg";
   const label = `Read "${post.title}"`;
 
   const inner = preview ? (

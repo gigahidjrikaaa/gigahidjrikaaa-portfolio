@@ -31,15 +31,10 @@ function KnowMoreBand() {
           href="/more"
           className="group flex flex-wrap items-center justify-between gap-4 py-8 md:py-10"
         >
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-zinc-400">
-              Know more
-            </p>
-            <p className="mt-1.5 text-lg font-medium tracking-tight text-zinc-900 md:text-xl">
-              Stories, press features, clients, GitHub activity, awards &amp; credentials.
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-zinc-200 px-5 py-2.5 text-sm font-medium text-zinc-700 transition-colors group-hover:border-zinc-400 group-hover:text-zinc-900">
+          <p className="max-w-xl text-lg font-medium tracking-tight text-zinc-900 md:text-xl">
+            Stories, press features, clients, GitHub activity, awards &amp; credentials.
+          </p>
+          <span className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-5 py-2.5 text-sm font-medium text-zinc-700 transition-colors group-hover:border-zinc-400 group-hover:text-zinc-900">
             Explore the extras
             <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
           </span>
@@ -70,9 +65,9 @@ export default async function Home() {
 
       <About />
 
-      <Experience />
-
       <Education />
+
+      <Experience />
 
       <Skills />
 

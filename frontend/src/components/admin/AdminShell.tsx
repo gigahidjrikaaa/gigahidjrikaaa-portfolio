@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import React from "react";
 import { cn } from "@/lib/utils";
 import ConfirmProvider from "./ConfirmProvider";
+import Logo from "../Logo";
 import SessionExpiredDialog from "./SessionExpiredDialog";
 
 const copy = {
@@ -80,9 +81,7 @@ const AdminShell = ({ children }: { children: React.ReactNode }) => {
           <header className="border-b border-slate-200 bg-white/80 backdrop-blur">
           <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-xs font-semibold text-white">
-                GH
-              </div>
+              <Logo className="h-9 w-9 text-slate-900" title="Giga Hidjrika, admin" />
               <div>
                 <p className="text-sm font-semibold text-slate-900">{copy.adminPanel}</p>
                 <p className="text-xs text-slate-500">{copy.adminSubtitle}</p>

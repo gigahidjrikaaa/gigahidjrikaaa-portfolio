@@ -2,40 +2,57 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import Image from 'next/image';
 import { createPortal } from 'react-dom';
-import { XMarkIcon, BriefcaseIcon, MapPinIcon, CalendarIcon } from '@heroicons/react/24/outline';
-
-type Experience = {
-  id: number;
-  title: string;
-  company: string;
-  location: string;
-  period: string;
-  description: string;
-  company_logo_url?: string;
-  is_current: boolean;
-  display_order: number;
-};
+import { X } from 'lucide-react';
+import type { ExperienceResponse } from '@/services/api';
 
 type ExperienceModalProps = {
   open: boolean;
   onClose: () => void;
-  experience: Experience;
+  experience: ExperienceResponse;
 };
 
-const modalVariants = {
+const modalVariants: Variants = {
   hidden: { opacity: 0, scale: 0.95, y: 20 },
   visible: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] } },
   exit: { opacity: 0, scale: 0.95, y: 20, transition: { duration: 0.2 } },
 };
 
-const overlayVariants = {
+const overlayVariants: Variants = {
   hidden: { opacity: 0 },
   visible: { opacity: 1, transition: { duration: 0.2 } },
   exit: { opacity: 0, transition: { duration: 0.15 } },
 };
+
+// The API can return entities ("&amp;"); they must not reach the page as text.
+function decodeEntities(raw: string): string {
+  return raw
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Split the description into readable lines on newlines and inline bullets,
+// stripping markdown list markers as we go.
+function descriptionLinesOf(raw: string): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/\r?\n|\u2022/)
+    .map((line) => decodeEntities(line.replace(/^\s*[-*]\s+/, '')))
+    .filter((line) => line.length > 0);
+}
+
+// Periods may contain en-dashes; only plain hyphens reach the page.
+function normalizePeriod(period: string): string {
+  return period.replace(/[\u2013\u2014]/g, '-');
+}
 
 const ExperienceModal: React.FC<ExperienceModalProps> = ({ open, onClose, experience }) => {
   const [mounted, setMounted] = useState(false);
@@ -67,11 +84,7 @@ const ExperienceModal: React.FC<ExperienceModalProps> = ({ open, onClose, experi
 
   if (!mounted) return null;
 
-  // Parse description into bullet points if it contains newlines or bullet characters
-  const descriptionLines = experience.description
-    .split(/[\n•\-]/)
-    .map(line => line.trim())
-    .filter(line => line.length > 0);
+  const descriptionLines = descriptionLinesOf(experience.description);
 
   return createPortal(
     <AnimatePresence>
@@ -85,93 +98,85 @@ const ExperienceModal: React.FC<ExperienceModalProps> = ({ open, onClose, experi
           {/* Overlay */}
           <motion.div
             variants={overlayVariants}
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/50"
             onClick={onClose}
           />
 
           {/* Modal */}
           <motion.div
             variants={modalVariants}
-            className="relative w-full max-w-2xl overflow-hidden rounded-3xl bg-white shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${experience.title} at ${experience.company}`}
+            className="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="relative bg-white px-6 sm:px-8 py-5 sm:py-6 text-gray-900 border-b border-gray-100">
+            <div className="relative border-b border-zinc-100 bg-white px-6 py-6 text-zinc-900 sm:px-8">
               {/* Close button */}
               <button
                 onClick={onClose}
-                className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-900"
-                aria-label="Close modal"
+                className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/20"
+                aria-label="Close"
               >
-                <XMarkIcon className="h-5 w-5" />
+                <X className="h-4 w-4" aria-hidden />
               </button>
 
-              <div className="flex flex-col sm:flex-row items-start gap-5">
-                {/* Company logo */}
-                <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-2xl border border-gray-200 bg-gray-50">
-                  {experience.company_logo_url ? (
-                    <Image
-                      src={experience.company_logo_url}
-                      alt={experience.company}
-                      width={64}
-                      height={64}
-                      className="rounded-xl object-contain"
-                    />
-                  ) : (
-                    <BriefcaseIcon className="h-8 w-8 text-gray-400" />
-                  )}
-                </div>
+              <div className="flex flex-col items-start gap-4 pr-10 sm:flex-row sm:gap-5">
+                {/* Company logo, only when there is one */}
+                {experience.company_logo_url ? (
+                  <Image
+                    src={experience.company_logo_url}
+                    alt={experience.company}
+                    width={56}
+                    height={56}
+                    className="h-14 w-14 shrink-0 rounded-lg object-contain"
+                  />
+                ) : null}
 
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <h2 className="text-xl sm:text-2xl font-bold">{experience.title}</h2>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900">
+                      {experience.title}
+                    </h2>
                     {experience.is_current && (
-                      <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
-                        Current
-                      </span>
+                      <span className="text-sm font-medium text-emerald-600">Current</span>
                     )}
                   </div>
-                  <p className="mt-1 text-base sm:text-lg text-gray-600">{experience.company}</p>
-                  
-                  <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-gray-500">
-                    <span className="flex items-center gap-2">
-                      <MapPinIcon className="h-4 w-4" />
-                      {experience.location}
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <CalendarIcon className="h-4 w-4" />
-                      {experience.period}
-                    </span>
+                  <p className="mt-1 text-zinc-600">{experience.company}</p>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-500 tabular-nums">
+                    <span>{normalizePeriod(experience.period)}</span>
+                    {experience.location ? <span>{experience.location}</span> : null}
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Content */}
-            <div className="max-h-[60vh] overflow-y-auto px-6 sm:px-8 py-6 sm:py-8">
-              <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-gray-500">
-                Responsibilities & Achievements
-              </h3>
-              
+            <div className="max-h-[60vh] overflow-y-auto px-6 py-6 sm:px-8 sm:py-8">
+              <h3 className="text-sm font-semibold text-zinc-900">In this role</h3>
+
               {descriptionLines.length > 1 ? (
-                <ul className="space-y-3">
+                <ul className="mt-3 list-disc space-y-2 pl-5 text-zinc-600">
                   {descriptionLines.map((line, idx) => (
-                    <li key={idx} className="flex items-start gap-3">
-                      <span className="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-gray-400" />
-                      <span className="text-gray-600 leading-relaxed">{line}</span>
+                    <li key={idx} className="leading-relaxed marker:text-zinc-400">
+                      {line}
                     </li>
                   ))}
                 </ul>
+              ) : descriptionLines.length === 1 ? (
+                <p className="mt-3 leading-relaxed text-zinc-600">{descriptionLines[0]}</p>
               ) : (
-                <p className="text-gray-600 leading-relaxed">{experience.description}</p>
+                <p className="mt-3 text-sm text-zinc-500">No details were added for this role yet.</p>
               )}
             </div>
 
             {/* Footer */}
-            <div className="border-t border-gray-100 px-6 sm:px-8 py-4">
+            <div className="border-t border-zinc-100 px-6 py-4 sm:px-8">
               <button
                 onClick={onClose}
-                className="w-full rounded-xl bg-gray-900 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-gray-800"
+                className="w-full rounded-lg bg-zinc-900 px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/20"
               >
                 Close
               </button>

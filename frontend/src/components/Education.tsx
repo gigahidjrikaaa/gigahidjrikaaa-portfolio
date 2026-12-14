@@ -10,16 +10,9 @@ import LoadingAnimation from '@/components/ui/LoadingAnimation';
 import ErrorState from '@/components/ui/ErrorState';
 import { useApiData } from '@/hooks/useApiData';
 import EducationModal from './EducationModal';
-import { EducationGraphic } from './decorations/sections/EducationGraphic';
 
-// Fallback gradients when no background image is set — zinc scale only
-const FALLBACK_GRADIENTS = [
-  'from-zinc-800 via-zinc-700 to-zinc-600',
-  'from-zinc-900 via-zinc-800 to-zinc-700',
-  'from-zinc-700 via-zinc-800 to-zinc-900',
-  'from-zinc-800 via-zinc-900 to-zinc-700',
-  'from-zinc-900 via-zinc-700 to-zinc-800',
-];
+/** Period strings may arrive with en/em dashes; render them as plain prose. */
+const formatPeriod = (period: string) => period.replace(/\s*[–—]\s*/g, ' to ');
 
 const Education = () => {
   const { data: educationData, loading, error, retry } = useApiData<EducationResponse[]>(() => apiService.getEducation());
@@ -42,20 +35,12 @@ const Education = () => {
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
           className="mb-14 relative z-10"
         >
-          <div className="absolute right-0 top-0 -translate-y-1/4 opacity-20 pointer-events-none -z-10 hidden md:block">
-             <EducationGraphic />
-          </div>
-          <span className="text-xs font-semibold uppercase tracking-[0.25em] text-gray-500">
-            Background
-          </span>
-          <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-            <h2 className="text-3xl font-semibold leading-tight text-gray-900 sm:text-4xl lg:text-5xl">
-              Education
-            </h2>
-            <p className="max-w-md text-sm leading-relaxed text-gray-600">
-              Formal training that strengthened my fundamentals in software engineering, systems thinking, and product execution.
-            </p>
-          </div>
+          <h2 className="text-3xl md:text-5xl font-semibold tracking-tight text-zinc-900">
+            Education
+          </h2>
+          <p className="mt-4 max-w-[60ch] text-zinc-600 leading-relaxed">
+            Formal training that strengthened my fundamentals in software engineering, systems thinking, and product execution.
+          </p>
         </motion.div>
 
         {/* ── Cards ──────────────────────────────────────────────── */}
@@ -92,7 +77,7 @@ const Education = () => {
                     />
                   ) : (
                     <div
-                      className={`h-full w-full bg-gradient-to-br ${FALLBACK_GRADIENTS[idx % FALLBACK_GRADIENTS.length]} transition-transform duration-500 group-hover:scale-105`}
+                      className="h-full w-full bg-zinc-800 transition-transform duration-500 group-hover:scale-105"
                     />
                   )}
 
@@ -116,25 +101,15 @@ const Education = () => {
                   )}
 
                   {/* Institution name overlay at bottom of banner */}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-5 pb-3 pt-8">
-                    <p className="truncate text-sm font-semibold text-white/90">{item.institution}</p>
+                  <div className="absolute inset-x-0 bottom-0 bg-black/55 px-5 pb-3 pt-8">
+                    <p className="truncate text-sm font-semibold text-white">{item.institution}</p>
                   </div>
-
-                  {/* Now chip */}
-                  {item.is_current && (
-                    <div className="absolute right-4 top-4">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/90 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
-                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                        Now
-                      </span>
-                    </div>
-                  )}
                 </div>
 
                 {/* ── Content ─────────────────────────────────── */}
                 <div className="bg-white px-5 pb-5 pt-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-zinc-400">
-                    {item.period}
+                  <p className="text-xs font-medium text-zinc-400">
+                    {formatPeriod(item.period)}
                   </p>
                   <h3 className="mt-1 text-base font-semibold leading-snug text-zinc-900 sm:text-lg">
                     {item.degree}
@@ -142,6 +117,11 @@ const Education = () => {
 
                   {/* Meta row */}
                   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    {item.is_current && (
+                      <span className="text-xs font-medium text-emerald-600">
+                        Now
+                      </span>
+                    )}
                     {item.location && (
                       <span className="flex items-center gap-1 text-xs text-zinc-400">
                         <MapPin className="h-3 w-3 flex-shrink-0" />

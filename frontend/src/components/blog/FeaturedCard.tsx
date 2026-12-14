@@ -37,7 +37,7 @@ const FeaturedCard = ({ post, preview = false }: FeaturedCardProps) => {
         <div className="flex items-center gap-3">
           <span
             data-preview-field="is_featured"
-            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white"
+            className="rounded-full bg-zinc-900 px-3 py-1 text-[11px] font-semibold text-white"
           >
             Featured
           </span>
@@ -52,28 +52,25 @@ const FeaturedCard = ({ post, preview = false }: FeaturedCardProps) => {
         </div>
         <h2
           data-preview-field="title"
-          className="mt-5 text-2xl font-semibold tracking-tight text-gray-900 md:text-3xl"
+          className="mt-5 text-2xl font-semibold tracking-tight text-zinc-900 md:text-3xl"
         >
           {post.title}
         </h2>
         {postExcerpt(post) ? (
           <p
             data-preview-field="excerpt"
-            className="mt-3 text-[15px] leading-relaxed text-gray-600 line-clamp-3"
+            className="mt-3 text-[15px] leading-relaxed text-zinc-600 line-clamp-3"
           >
             {postExcerpt(post)}
           </p>
         ) : null}
-        <div className="mt-6 flex items-center gap-2 text-xs text-gray-500">
+        <div className="mt-6 flex items-center gap-2.5 text-xs text-zinc-500">
           {publishedAt ? <span>{publishedAt}</span> : null}
           {readTime ? (
-            <>
-              <span aria-hidden>·</span>
-              <span className="tabular-nums">{readTime}</span>
-            </>
+            <span className="tabular-nums">{readTime}</span>
           ) : null}
         </div>
-        <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-gray-900">
+        <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-900">
           {isExternal ? `Read on ${post.external_source || "External Site"}` : "Read the article"}
           <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
         </span>
@@ -82,7 +79,7 @@ const FeaturedCard = ({ post, preview = false }: FeaturedCardProps) => {
   );
 
   const classes =
-    "group grid overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-xl lg:grid-cols-[1fr_1.1fr]";
+    "group grid overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-xl lg:grid-cols-[1fr_1.1fr]";
   const label = `Read "${post.title}"`;
 
   if (preview) {

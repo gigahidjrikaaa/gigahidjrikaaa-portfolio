@@ -29,12 +29,7 @@ const FeaturedIn = () => {
       transition={{ duration: 0.6, ease: EASE_OUT }}
       className="border-y border-zinc-200 bg-white"
     >
-      <div className="container mx-auto flex flex-col items-center gap-1 px-4 pt-6 sm:px-6 lg:px-8">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-zinc-400">
-          Featured in
-        </span>
-      </div>
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="container mx-auto px-4 pt-6 sm:px-6 lg:px-8">
         <PublicationMarquee mentions={mentions} />
       </div>
     </motion.section>

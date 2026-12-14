@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { ArrowRight, ArrowUpRight, Download, Loader2 } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Download, Loader2 } from 'lucide-react';
 import { apiService, ApiError, ProfileResponse } from '@/services/api';
 import { toDirectDownloadUrl } from '@/utils/googleDrive';
 
@@ -15,11 +15,9 @@ const LIMITS = {
 } as const;
 
 const copy = {
-  eyebrow: 'CONTACT',
-  titleLine1: 'Let\u2019s build something',
-  titleLine2: 'worth shipping.',
+  title: 'Let\u2019s build something worth shipping.',
   subtitle: 'Tell me what you\u2019re working on and where you\u2019re stuck. I\u2019ll reply with a practical plan, timeline, and next steps.',
-  promise: 'Replies within 1\u20132 business days',
+  promise: 'Replies within 1 to 2 business days',
   emailPrompt: 'Prefer email?',
   socialPrompt: 'Elsewhere',
   docsPrompt: 'Prefer documents?',
@@ -27,8 +25,8 @@ const copy = {
     name: 'Name',
     email: 'Email',
     message: 'Message',
-    namePlaceholder: 'Ada Lovelace',
-    emailPlaceholder: 'you@example.com',
+    namePlaceholder: 'Your name',
+    emailPlaceholder: 'Your email',
     messagePlaceholder: 'What are you building? What\u2019s blocking you?',
     submit: 'Send message',
     submitting: 'Sending\u2026',
@@ -43,7 +41,7 @@ const copy = {
   },
   status: {
     successTitle: 'Message received.',
-    successBody: 'Thanks for reaching out \u2014 I\u2019ll get back to you within 1\u20132 business days.',
+    successBody: 'Thanks for reaching out, I\u2019ll get back to you within 1 to 2 business days.',
     successNext: 'In the meantime:',
     sendAnother: 'Send another message',
     rateLimited: 'You\u2019ve sent several messages recently. Please wait a few minutes and try again.',
@@ -215,7 +213,7 @@ const Contact = () => {
         : 'border-zinc-300 focus:border-zinc-900'
     }`;
 
-  const labelClassName = 'mb-1 block text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500';
+  const labelClassName = 'mb-1.5 block text-sm font-medium text-zinc-700';
 
   const renderFieldError = (field: FieldName) => {
     const message = fieldErrors[field];
@@ -242,22 +240,15 @@ const Contact = () => {
 
           {/* ── Statement & direct channels ─────────────────────────── */}
           <div className="lg:pr-14 lg:border-r lg:border-zinc-200">
-            <span className="text-xs font-semibold uppercase tracking-[0.25em] text-zinc-500">
-              {copy.eyebrow}
-            </span>
-            <h2 className="mt-3 text-4xl font-semibold tracking-tight text-zinc-900 sm:text-5xl">
-              {copy.titleLine1}{' '}
-              <span className="text-zinc-500">{copy.titleLine2}</span>
+            <h2 className="text-3xl font-semibold tracking-tight text-zinc-900 sm:text-4xl md:text-5xl">
+              {copy.title}
             </h2>
             <p className="mt-5 max-w-md text-base leading-relaxed text-zinc-600">
               {copy.subtitle}
             </p>
 
             {/* Response promise */}
-            <div className="mt-8 inline-flex items-center gap-2.5 rounded-full border border-zinc-200 bg-white px-4 py-2">
-              <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              <span className="text-sm font-medium text-zinc-700">{copy.promise}</span>
-            </div>
+            <p className="mt-8 text-sm font-medium text-zinc-700">{copy.promise}</p>
 
             {/* Direct email */}
             <p className="mt-8 text-sm text-zinc-500">
@@ -272,7 +263,7 @@ const Contact = () => {
 
             {/* Socials */}
             <div className="mt-6">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+              <p className="text-sm text-zinc-400">
                 {copy.socialPrompt}
               </p>
               <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-2">
@@ -306,7 +297,7 @@ const Contact = () => {
                   aria-live="polite"
                 >
                   <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-emerald-100">
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                    <Check className="h-5 w-5 text-emerald-600" aria-hidden />
                   </span>
                   <h3 className="mt-5 text-2xl font-semibold tracking-tight text-zinc-900">
                     {copy.status.successTitle}
@@ -314,7 +305,7 @@ const Contact = () => {
                   <p className="mt-2 max-w-md text-base leading-relaxed text-zinc-600">
                     {copy.status.successBody}
                   </p>
-                  <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+                  <p className="mt-6 text-sm text-zinc-400">
                     {copy.status.successNext}
                   </p>
                   <div className="mt-3 flex flex-col items-start gap-2.5">
@@ -431,7 +422,7 @@ const Contact = () => {
                   <button
                     type="submit"
                     disabled={submitStatus === 'submitting'}
-                    className="group inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="group inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {submitStatus === 'submitting' ? (
                       <>
@@ -456,38 +447,33 @@ const Contact = () => {
           {/* ── Documents ───────────────────────────────────────────── */}
           <div className="lg:pr-14">
             <div className="border-t border-zinc-200 pt-8">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+              <p className="text-sm text-zinc-400">
                 {copy.docsPrompt}
               </p>
               <div className="mt-3.5 flex flex-wrap gap-x-6 gap-y-2.5">
+                {/* A document that was never uploaded is simply not offered. */}
+                {resumeDownloadUrl ? (
                 <a
-                  href={resumeDownloadUrl ?? '#'}
-                  target={resumeDownloadUrl ? '_blank' : undefined}
-                  rel={resumeDownloadUrl ? 'noopener noreferrer' : undefined}
-                  aria-disabled={!resumeDownloadUrl}
-                  tabIndex={resumeDownloadUrl ? 0 : -1}
+                  href={resumeDownloadUrl}
+                  target='_blank'
+                  rel='noopener noreferrer'
                   className={underlineLink}
-                  onClick={(event) => {
-                    if (!resumeDownloadUrl) event.preventDefault();
-                  }}
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden />
-                  {resumeDownloadUrl ? copy.downloads.resume : copy.downloads.unavailable}
+                  {copy.downloads.resume}
                 </a>
+                ) : null}
+                {cvDownloadUrl ? (
                 <a
-                  href={cvDownloadUrl ?? '#'}
-                  target={cvDownloadUrl ? '_blank' : undefined}
-                  rel={cvDownloadUrl ? 'noopener noreferrer' : undefined}
-                  aria-disabled={!cvDownloadUrl}
-                  tabIndex={cvDownloadUrl ? 0 : -1}
+                  href={cvDownloadUrl}
+                  target='_blank'
+                  rel='noopener noreferrer'
                   className={underlineLink}
-                  onClick={(event) => {
-                    if (!cvDownloadUrl) event.preventDefault();
-                  }}
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden />
-                  {cvDownloadUrl ? copy.downloads.cv : copy.downloads.unavailable}
+                  {copy.downloads.cv}
                 </a>
+                ) : null}
                 <button
                   type="button"
                   disabled={isPortfolioDownloading}

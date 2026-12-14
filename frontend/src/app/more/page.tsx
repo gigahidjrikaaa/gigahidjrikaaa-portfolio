@@ -15,14 +15,14 @@ import { SITE_URL } from "@/lib/site";
 const siteUrl = SITE_URL;
 
 export const metadata: Metadata = {
-  title: "Know more — Giga Hidjrika",
+  title: "Know more - Giga Hidjrika",
   description:
     "Awards, certifications, clients, press features, GitHub activity, behind-the-scenes stories, and where visitors come from — the fuller picture behind the homepage.",
   alternates: {
     canonical: `${siteUrl}/more`,
   },
   openGraph: {
-    title: "Know more — Giga Hidjrika",
+    title: "Know more - Giga Hidjrika",
     description:
       "Awards, certifications, clients, press features, GitHub activity, and behind-the-scenes stories.",
     url: `${siteUrl}/more`,
@@ -37,7 +37,7 @@ export default function MorePage() {
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500 transition-colors hover:text-zinc-900"
+            className="inline-flex items-center gap-2 text-sm font-medium text-zinc-500 transition-colors hover:text-zinc-900"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
             Back to portfolio

@@ -1,15 +1,15 @@
 "use client";
 
-import React, { useState, useMemo, useRef } from 'react';
-import { motion, AnimatePresence, useInView, useMotionValue, useSpring, useTransform } from 'framer-motion';
-import { ArrowUpRight, Github, ExternalLink, ChevronLeft, ChevronRight, Star } from 'lucide-react';
-import { apiService } from "@/services/api";
+import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import { motion } from 'framer-motion';
+import Image from 'next/image';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
+import { apiService } from '@/services/api';
 import ProjectModal from './ProjectModal';
-import LoadingAnimation from '@/components/ui/LoadingAnimation';
 import ErrorState from '@/components/ui/ErrorState';
 import { useApiData } from '@/hooks/useApiData';
-import { FloatingShapes } from './decorations/FloatingShapes';
-import { ProjectsGraphic } from './decorations/sections/ProjectsGraphic';
+import { cn } from '@/lib/utils';
 
 export interface ProjectItem {
   id: number;
@@ -44,30 +44,283 @@ interface ProjectsProps {
   initialProjects?: ProjectItem[] | null;
 }
 
-const PROJECT_PLACEHOLDER_IMAGE = '/placeholder.png';
+type ProjectImage = NonNullable<ProjectItem['images']>[number];
 
-// Tilt card hook
-function useTilt(maxTilt = 8) {
-  const ref = useRef<HTMLDivElement>(null);
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const rotateX = useSpring(useTransform(y, [-0.5, 0.5], [maxTilt, -maxTilt]), { stiffness: 300, damping: 30 });
-  const rotateY = useSpring(useTransform(x, [-0.5, 0.5], [-maxTilt, maxTilt]), { stiffness: 300, damping: 30 });
+/**
+ * A URL is only shown as media when it points at a real asset. Placeholder
+ * paths, data URLs and empty values render as a text-led row instead.
+ */
+function isUsableImage(url: string | null | undefined): url is string {
+  if (!url) return false;
+  const value = url.trim();
+  if (!value) return false;
+  if (value.startsWith('data:')) return false;
+  if (value.toLowerCase().includes('placeholder')) return false;
+  return true;
+}
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = ref.current;
-    if (!el) return;
-    const { left, top, width, height } = el.getBoundingClientRect();
-    x.set((e.clientX - left) / width - 0.5);
-    y.set((e.clientY - top) / height - 0.5);
-  };
+function getMainImageUrl(project: ProjectItem): string | null {
+  const candidates = [project.thumbnail_url, project.image_url, project.ui_image_url];
+  for (const candidate of candidates) {
+    if (isUsableImage(candidate)) return candidate;
+  }
+  return null;
+}
 
-  const handleMouseLeave = () => {
-    x.set(0);
-    y.set(0);
-  };
+function getExtraImages(project: ProjectItem, mainImageUrl: string | null): ProjectImage[] {
+  return (project.images ?? [])
+    .filter((image) => isUsableImage(image.url) && image.url !== mainImageUrl)
+    .slice()
+    .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
+}
 
-  return { ref, rotateX, rotateY, handleMouseMove, handleMouseLeave };
+function hasCaseStudyContent(project: ProjectItem): boolean {
+  return [project.description, project.challenges, project.solutions, project.impact].some(
+    (value) => typeof value === 'string' && value.trim().length > 0
+  );
+}
+
+function teamLabel(teamSize: number): string {
+  if (!teamSize || teamSize <= 1) return 'Solo';
+  return `${teamSize} people`;
+}
+
+function RowLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-4 transition-colors hover:decoration-zinc-900"
+    >
+      {children}
+      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+    </a>
+  );
+}
+
+function CaseBlock({ title, body }: { title: string; body?: string }) {
+  if (!body || !body.trim()) return null;
+  return (
+    <div>
+      <h4 className="text-sm font-semibold text-zinc-900">{title}</h4>
+      <p className="mt-1.5 max-w-[65ch] text-sm leading-relaxed text-zinc-600">{body}</p>
+    </div>
+  );
+}
+
+function FilterChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        'rounded-full px-4 py-1.5 text-sm font-medium transition-colors',
+        active
+          ? 'bg-zinc-900 text-white hover:bg-zinc-800'
+          : 'border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900'
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function ProjectsSkeleton() {
+  return (
+    <div className="divide-y divide-zinc-200 border-y border-zinc-200" aria-hidden="true">
+      {[0, 1].map((row) => {
+        const mediaOnLeft = row % 2 === 0;
+        return (
+          <div
+            key={row}
+            className="grid grid-cols-1 gap-8 py-10 md:grid-cols-5 md:gap-10 lg:gap-14"
+          >
+            <div
+              className={cn(
+                'aspect-[16/10] animate-pulse rounded-2xl bg-zinc-100 md:col-span-3',
+                mediaOnLeft ? '' : 'md:order-2'
+              )}
+            />
+            <div className={cn('w-full space-y-4 py-1 md:col-span-2', mediaOnLeft ? '' : 'md:order-1')}>
+              <div className="h-3 w-16 animate-pulse rounded bg-zinc-100" />
+              <div className="h-7 w-3/4 animate-pulse rounded bg-zinc-100" />
+              <div className="h-4 w-full max-w-[36ch] animate-pulse rounded bg-zinc-100" />
+              <div className="h-4 w-1/2 animate-pulse rounded bg-zinc-100" />
+              <div className="h-4 w-24 animate-pulse rounded bg-zinc-100" />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+interface ProjectRowProps {
+  project: ProjectItem;
+  index: number;
+  caseOpen: boolean;
+  onToggleCase: () => void;
+  onOpenDetails: () => void;
+}
+
+function ProjectRow({ project, index, caseOpen, onToggleCase, onOpenDetails }: ProjectRowProps) {
+  const mainImageUrl = getMainImageUrl(project);
+  const extraImages = getExtraImages(project, mainImageUrl);
+  const showCaseToggle = hasCaseStudyContent(project);
+  const mediaOnLeft = index % 2 === 0;
+  const panelId = `project-case-panel-${project.id}`;
+
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 16 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      className="py-10 md:py-14"
+    >
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-5 md:gap-10 lg:gap-14">
+        {mainImageUrl ? (
+          <div className={cn('md:col-span-3', mediaOnLeft ? '' : 'md:order-2')}>
+            <div className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
+              <Image
+                src={mainImageUrl}
+                alt={`${project.title} interface`}
+                fill
+                sizes="(max-width: 768px) 100vw, 60vw"
+                className="object-cover"
+              />
+            </div>
+          </div>
+        ) : null}
+
+        <div
+          className={cn(
+            mainImageUrl ? 'md:col-span-2' : 'md:col-span-5',
+            mainImageUrl && !mediaOnLeft ? 'md:order-1' : ''
+          )}
+        >
+          {project.is_active && (
+            <p className="text-sm font-medium text-emerald-600">Active</p>
+          )}
+          <h3
+            className={cn(
+              // Without an image the title carries the row, so it is set larger.
+              mainImageUrl ? 'text-2xl font-semibold tracking-tight text-zinc-900 md:text-3xl' : 'text-3xl font-semibold tracking-tight text-zinc-900 md:text-5xl',
+              project.is_active && 'mt-1.5'
+            )}
+          >
+            {project.title}
+          </h3>
+          {project.tagline && project.tagline.trim() ? (
+            <p className="mt-3 max-w-[60ch] text-base leading-relaxed text-zinc-600">
+              {project.tagline}
+            </p>
+          ) : null}
+
+          {(project.role.trim() || project.team_size > 0) && (
+            <dl className="mt-6 space-y-1.5 text-sm">
+              {project.role.trim() ? (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-zinc-500">Role</dt>
+                  <dd className="font-medium text-zinc-900">{project.role}</dd>
+                </div>
+              ) : null}
+              {project.team_size > 0 ? (
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-zinc-500">Team</dt>
+                  <dd className="font-medium text-zinc-900">{teamLabel(project.team_size)}</dd>
+                </div>
+              ) : null}
+            </dl>
+          )}
+
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            {project.live_url ? <RowLink href={project.live_url}>Live demo</RowLink> : null}
+            {project.github_url ? <RowLink href={project.github_url}>Source</RowLink> : null}
+            {project.case_study_url ? (
+              <RowLink href={project.case_study_url}>Case study</RowLink>
+            ) : null}
+            <button
+              type="button"
+              onClick={onOpenDetails}
+              className="inline-flex items-center gap-1 font-medium text-zinc-500 underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-zinc-900 hover:decoration-zinc-900"
+            >
+              View details
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </div>
+
+          {showCaseToggle ? (
+            <div className="mt-6">
+              <button
+                type="button"
+                onClick={onToggleCase}
+                aria-expanded={caseOpen}
+                aria-controls={panelId}
+                className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-zinc-900 transition-colors hover:text-zinc-600"
+              >
+                {caseOpen ? 'Hide the case study' : 'Read the case study'}
+                <ChevronDown
+                  className={cn('h-4 w-4 transition-transform', caseOpen && 'rotate-180')}
+                  aria-hidden
+                />
+              </button>
+              {caseOpen ? (
+                <motion.div
+                  id={panelId}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                  className="mt-5 space-y-5 border-t border-zinc-200 pt-5"
+                >
+                  {project.description && project.description.trim() ? (
+                    <p className="max-w-[65ch] text-sm leading-relaxed text-zinc-600">
+                      {project.description}
+                    </p>
+                  ) : null}
+                  <CaseBlock title="Problem" body={project.challenges} />
+                  <CaseBlock title="What I built" body={project.solutions} />
+                  <CaseBlock title="Result" body={project.impact} />
+                  {extraImages.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                      {extraImages.map((image) => (
+                        <div
+                          key={image.id}
+                          className="relative aspect-[16/10] overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100"
+                        >
+                          <Image
+                            src={image.url}
+                            alt={
+                              image.caption && image.caption.trim()
+                                ? image.caption
+                                : `${project.title} additional view`
+                            }
+                            fill
+                            sizes="(max-width: 640px) 50vw, 30vw"
+                            className="object-cover"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </motion.div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </motion.article>
+  );
 }
 
 const Projects = ({ initialProjects = null }: ProjectsProps) => {
@@ -81,519 +334,101 @@ const Projects = ({ initialProjects = null }: ProjectsProps) => {
     () => projectsData ?? initialProjects ?? [],
     [projectsData, initialProjects]
   );
+  const featuredProjects = useMemo(() => projects.filter((p) => p.is_featured), [projects]);
+  const [activeTab, setActiveTab] = useState<'all' | 'featured'>('all');
+  const [openCaseIds, setOpenCaseIds] = useState<number[]>([]);
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'featured' | 'all'>('all');
-  const [carouselIndex, setCarouselIndex] = useState(0);
-  const [carouselDir, setCarouselDir] = useState<1 | -1>(1);
-  const sectionRef = useRef<HTMLDivElement>(null);
-  const isInView = useInView(sectionRef, { once: true, margin: "-100px" });
 
-  const featuredProjects = useMemo(() => projects.filter(p => p.is_featured), [projects]);
-  const activeProjects = useMemo(() => projects.filter(p => p.is_active), [projects]);
-  const displayProjects = activeTab === 'featured' ? featuredProjects : projects;
+  // The Featured / All filter only earns its place when there is something to
+  // filter: more than one project and at least one of them featured.
+  const showFilter = projects.length > 1 && featuredProjects.length > 0;
+  const displayProjects =
+    showFilter && activeTab === 'featured' ? featuredProjects : projects;
 
-  const handleProjectClick = (project: ProjectItem) => {
+  const toggleCase = (projectId: number) => {
+    setOpenCaseIds((current) =>
+      current.includes(projectId)
+        ? current.filter((id) => id !== projectId)
+        : [...current, projectId]
+    );
+  };
+
+  const openDetails = (project: ProjectItem) => {
     setSelectedProject(project);
     setIsModalOpen(true);
   };
 
-  const handleCloseModal = () => {
+  const closeDetails = () => {
     setIsModalOpen(false);
     setSelectedProject(null);
   };
 
-  const nextSlide = () => {
-    setCarouselDir(1);
-    setCarouselIndex(i => (i + 1) % featuredProjects.length);
-  };
-
-  const prevSlide = () => {
-    setCarouselDir(-1);
-    setCarouselIndex(i => (i - 1 + featuredProjects.length) % featuredProjects.length);
-  };
-
-  const getProjectImage = (p: ProjectItem) =>
-    p.image_url || p.thumbnail_url || p.ui_image_url || null;
-
-  const handleImageError = (event: React.SyntheticEvent<HTMLImageElement, Event>) => {
-    const target = event.currentTarget;
-    if (target.src.endsWith(PROJECT_PLACEHOLDER_IMAGE)) return;
-    target.src = PROJECT_PLACEHOLDER_IMAGE;
-  };
-
-  // ──────────────── Featured Carousel ────────────────
-  const FeaturedHero = () => {
-    if (featuredProjects.length === 0) return null;
-    const project = featuredProjects[carouselIndex];
-    const imageUrl = getProjectImage(project);
-    const fallbackImage = PROJECT_PLACEHOLDER_IMAGE;
-
-    const slideVariants = {
-      enter: (dir: number) => ({ x: dir > 0 ? 60 : -60, opacity: 0 }),
-      center: { x: 0, opacity: 1, transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] } },
-      exit: (dir: number) => ({ x: dir > 0 ? -60 : 60, opacity: 0, transition: { duration: 0.3 } }),
-    };
-
-    return (
-      <div className="relative overflow-hidden rounded-3xl border border-gray-100 bg-gray-950 shadow-2xl">
-        {/* Background image with parallax-like gradient */}
-        <AnimatePresence custom={carouselDir} mode="wait">
-          <motion.div
-            key={carouselIndex}
-            custom={carouselDir}
-            variants={slideVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            className="relative"
-          >
-            <div className="grid md:grid-cols-2 min-h-[440px]">
-              {/* Left: content */}
-              <div className="flex flex-col justify-between p-8 md:p-12 z-10">
-                <div>
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.1 }}
-                    className="inline-flex items-center gap-2 rounded-full border border-white/30 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-white/80 mb-6"
-                  >
-                    <Star className="h-3 w-3 text-white" fill="currentColor" />
-                    Featured
-                  </motion.div>
-                  {project.is_active && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.12 }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-300 mb-2"
-                    >
-                      <span className="inline-flex h-1.5 rounded-full bg-emerald-400" />
-                      In progress
-                    </motion.div>
-                  )}
-                  <motion.h3
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.15 }}
-                    className="break-words text-3xl md:text-4xl font-bold text-white leading-tight"
-                  >
-                    {project.title}
-                  </motion.h3>
-                  <motion.p
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.2 }}
-                    className="mt-4 text-base text-white/70 leading-relaxed line-clamp-3"
-                  >
-                    {project.tagline}
-                  </motion.p>
-                  {project.tech_stack && project.tech_stack.length > 0 && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.25 }}
-                      className="mt-5 flex flex-wrap gap-2"
-                    >
-                      {project.tech_stack.slice(0, 5).map(t => (
-                        <span key={t} className="rounded-full border border-white/25 px-3 py-0.5 text-xs font-medium text-white/80">
-                          {t}
-                        </span>
-                      ))}
-                    </motion.div>
-                  )}
-                </div>
-                <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.3 }}
-                  className="mt-8 flex flex-wrap gap-3"
-                >
-                  <button
-                    onClick={() => handleProjectClick(project)}
-                    className="group inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-gray-900 transition-all hover:bg-gray-100 hover:gap-3 active:scale-95"
-                  >
-                    View details
-                    <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                  </button>
-                  {(project.live_url || project.github_url) && (
-                    <a
-                      href={project.live_url || project.github_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-white/10 active:scale-95"
-                    >
-                      {project.live_url ? <><ExternalLink className="h-3.5 w-3.5" /> Live demo</> : <><Github className="h-3.5 w-3.5" /> Source code</>}
-                    </a>
-                  )}
-                </motion.div>
-              </div>
-
-              {/* Right: image */}
-              <div className="relative hidden md:block">
-                {imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={imageUrl}
-                    alt={project.title}
-                    className="absolute inset-0 h-full w-full object-cover opacity-80"
-                    onError={handleImageError}
-                  />
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={fallbackImage}
-                    alt={`${project.title} fallback visual`}
-                    className="absolute inset-0 h-full w-full object-cover opacity-80"
-                  />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/40 to-transparent" />
-              </div>
-            </div>
-          </motion.div>
-        </AnimatePresence>
-
-        {/* Carousel controls */}
-        {featuredProjects.length > 1 && (
-          <div className="absolute bottom-6 right-6 z-20 flex items-center gap-3">
-            <div className="flex gap-1.5 mr-2">
-              {featuredProjects.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => { setCarouselDir(i > carouselIndex ? 1 : -1); setCarouselIndex(i); }}
-                  className={`h-1.5 rounded-full transition-all duration-300 ${i === carouselIndex ? 'w-6 bg-white' : 'w-1.5 bg-white/30 hover:bg-white/50'}`}
-                  aria-label={`Go to slide ${i + 1}`}
-                />
-              ))}
-            </div>
-            <button
-              onClick={prevSlide}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition-all hover:bg-white/25 hover:scale-110 active:scale-95"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              onClick={nextSlide}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition-all hover:bg-white/25 hover:scale-110 active:scale-95"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  // ──────────────── Project Card ────────────────
-  const ProjectCard = ({ project, index }: { project: ProjectItem; index: number }) => {
-    const { ref, rotateX, rotateY, handleMouseMove, handleMouseLeave } = useTilt(6);
-    const cardRef = useRef<HTMLDivElement>(null);
-    const inView = useInView(cardRef, { once: true, margin: "-50px" });
-    const imageUrl = getProjectImage(project);
-    const fallbackImage = PROJECT_PLACEHOLDER_IMAGE;
-
-    return (
-      <motion.div
-        ref={cardRef}
-        initial={{ opacity: 0, y: 40 }}
-        animate={inView ? { opacity: 1, y: 0 } : {}}
-        transition={{ duration: 0.55, delay: index * 0.07, ease: [0.22, 1, 0.36, 1] }}
-        style={{ perspective: 800 }}
-      >
-        <motion.div
-          ref={ref}
-          style={{ rotateX, rotateY, transformStyle: "preserve-3d" }}
-          onMouseMove={handleMouseMove}
-          onMouseLeave={handleMouseLeave}
-          onClick={() => handleProjectClick(project)}
-          className="group relative cursor-pointer overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-shadow hover:shadow-xl"
-        >
-          {/* Image */}
-          <div className="relative aspect-[16/9] overflow-hidden bg-gray-100">
-            {imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={imageUrl}
-                alt={project.title}
-                className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                loading="lazy"
-                onError={handleImageError}
-              />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={fallbackImage}
-                alt={`${project.title} fallback visual`}
-                className="h-full w-full object-cover grayscale-[0.1] transition-transform duration-700 ease-out group-hover:scale-105"
-                loading="lazy"
-              />
-            )}
-            {/* Dark vignette on hover */}
-            <div className="absolute inset-0 bg-black/0 transition-colors duration-300 group-hover:bg-black/10" />
-
-            {/* Featured badge */}
-            {project.is_featured && (
-              <div className="absolute left-3 top-3 flex flex-col gap-1">
-                <span className="inline-flex items-center gap-1 rounded-full bg-zinc-900 px-2.5 py-0.5 text-xs font-semibold text-white shadow">
-                  <Star className="h-2.5 w-2.5" fill="currentColor" /> Featured
-                </span>
-                {project.is_active && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-2.5 py-0.5 text-xs font-semibold text-white shadow">
-                    <span className="inline-flex h-1.5 rounded-full bg-white" />
-                    Active
-                  </span>
-                )}
-              </div>
-            )}
-            {!project.is_featured && project.is_active && (
-              <div className="absolute left-3 top-3">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-2.5 py-0.5 text-xs font-semibold text-white shadow">
-                  <span className="inline-flex h-1.5 rounded-full bg-white" />
-                  Active
-                </span>
-              </div>
-            )}
-
-            {/* Hover overlay with quick links */}
-            <div className="absolute inset-0 flex items-center justify-center gap-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-              <motion.button
-                whileHover={{ scale: 1.08 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={(e) => { e.stopPropagation(); handleProjectClick(project); }}
-                className="rounded-full bg-white/95 px-4 py-2 text-xs font-semibold text-gray-900 shadow-lg backdrop-blur-sm"
-              >
-                <ArrowUpRight className="inline h-3.5 w-3.5 mr-1 -mt-0.5" />
-                Details
-              </motion.button>
-              {project.github_url && (
-                <motion.a
-                  whileHover={{ scale: 1.08 }}
-                  whileTap={{ scale: 0.95 }}
-                  href={project.github_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={e => e.stopPropagation()}
-                  className="rounded-full bg-gray-900/90 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-sm"
-                >
-                  <Github className="inline h-3.5 w-3.5 mr-1 -mt-0.5" />
-                  Code
-                </motion.a>
-              )}
-              {project.live_url && (
-                <motion.a
-                  whileHover={{ scale: 1.08 }}
-                  whileTap={{ scale: 0.95 }}
-                  href={project.live_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={e => e.stopPropagation()}
-                  className="rounded-full bg-gray-900/90 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-sm"
-                >
-                  <ExternalLink className="inline h-3.5 w-3.5 mr-1 -mt-0.5" />
-                  Live
-                </motion.a>
-              )}
-            </div>
-          </div>
-
-          {/* Card body */}
-          <div className="p-5">
-            <h3 className="text-base font-semibold text-gray-900 leading-snug transition-colors group-hover:text-gray-700 line-clamp-1">
-              {project.title}
-            </h3>
-            <p className="mt-1.5 text-sm text-gray-500 leading-relaxed line-clamp-2">
-              {project.tagline}
-            </p>
-
-            {/* Tech pills */}
-            {project.tech_stack && project.tech_stack.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {project.tech_stack.slice(0, 4).map(t => (
-                  <span key={t} className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600 transition-colors group-hover:bg-gray-200">
-                    {t}
-                  </span>
-                ))}
-                {project.tech_stack.length > 4 && (
-                  <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-400">
-                    +{project.tech_stack.length - 4}
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Footer row */}
-            <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3">
-              <span className="text-xs text-gray-400">{project.role}</span>
-              <motion.span
-                className="inline-flex items-center gap-1 text-xs font-semibold text-gray-900 opacity-0 transition-opacity group-hover:opacity-100"
-                initial={false}
-              >
-                View <ArrowUpRight className="h-3 w-3" />
-              </motion.span>
-            </div>
-          </div>
-
-          {/* Subtle shine on hover */}
-          <div className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-            style={{ background: "radial-gradient(400px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(255,255,255,0.06), transparent 40%)" }} />
-        </motion.div>
-      </motion.div>
-    );
-  };
-
   return (
-    <section id="projects" className="relative overflow-hidden bg-zinc-50 py-24 md:py-32" ref={sectionRef}>
-      <FloatingShapes />
-      {/* Subtle grid background */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.03]"
-        style={{
-          backgroundImage: "linear-gradient(#000 1px, transparent 1px), linear-gradient(90deg, #000 1px, transparent 1px)",
-          backgroundSize: "48px 48px",
-        }}
-      />
-
-      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="projects" className="relative bg-white py-24 md:py-32">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={isInView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          className="mb-14 relative"
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className="mb-10 md:mb-14"
         >
-          <div className="absolute right-0 top-0 -translate-y-[20%] opacity-20 md:opacity-100 md:-translate-y-1/4 scale-75 md:scale-100 pointer-events-none -z-10">
-             <ProjectsGraphic />
-          </div>
-          <span className="text-xs font-semibold uppercase tracking-[0.25em] text-gray-500">
-            Portfolio
-          </span>
-          <h2 className="mt-2 text-3xl font-semibold text-gray-900 sm:text-4xl lg:text-5xl">
-            My{" "}
-            <span className="relative inline-block">
-              Projects
-              <motion.span
-                className="absolute -bottom-1 left-0 h-1 bg-gray-900"
-                initial={{ scaleX: 0 }}
-                animate={isInView ? { scaleX: 1 } : {}}
-                transition={{ duration: 0.6, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                style={{ originX: 0 }}
-              />
-            </span>
+          <h2 className="text-3xl font-semibold tracking-tight text-zinc-900 md:text-5xl">
+            Projects
           </h2>
-          <p className="mt-4 max-w-xl text-base text-gray-500">
-            A selection of projects across AI, blockchain, and full-stack engineering.
+          <p className="mt-4 max-w-[60ch] text-base leading-relaxed text-zinc-600">
+            A running log of what I have shipped, with the role I played, the team behind it, and
+            what each build did.
           </p>
         </motion.div>
 
-        {/* Currently active banner */}
-        {!loading && activeProjects.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={isInView ? { opacity: 1, y: 0 } : {}}
-            transition={{ duration: 0.5, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-            className="mb-10 flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 px-5 py-3.5"
-          >
-            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
-              <span className="inline-flex h-2 rounded-full bg-emerald-500" />
-              Currently building
-            </div>
-            <span className="h-3.5 w-px bg-emerald-200" />
-            {activeProjects.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => handleProjectClick(p)}
-                className="rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-medium text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50"
-              >
-                {p.title}
-              </button>
-            ))}
-          </motion.div>
-        )}
-
-        {/* Featured Hero Carousel */}
-        {!loading && featuredProjects.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 32 }}
-            animate={isInView ? { opacity: 1, y: 0 } : {}}
-            transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-            className="mb-16"
-          >
-            <FeaturedHero />
-          </motion.div>
-        )}
-
-        {/* Tab Selector */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={isInView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.5, delay: 0.2 }}
-          className="mb-8 flex items-center gap-1 rounded-xl bg-gray-100 p-1 w-fit"
-        >
-          {[
-            { key: 'featured', label: `Featured (${featuredProjects.length})` },
-            { key: 'all', label: `All Projects (${projects.length})` },
-          ].map(tab => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key as 'featured' | 'all')}
-              className="relative rounded-lg px-5 py-2 text-sm font-semibold transition-colors"
-            >
-              {activeTab === tab.key && (
-                <motion.span
-                  layoutId="tab-bg"
-                  className="absolute inset-0 rounded-lg bg-white shadow-sm"
-                  transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
-                />
-              )}
-              <span className={`relative z-10 transition-colors ${activeTab === tab.key ? 'text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
-                {tab.label}
-              </span>
-            </button>
-          ))}
-        </motion.div>
-
-        {/* Grid */}
         {loading ? (
-          <LoadingAnimation label="Loading projects..." />
+          <>
+            <p className="sr-only" role="status">
+              Loading projects
+            </p>
+            <ProjectsSkeleton />
+          </>
         ) : error ? (
-          <ErrorState
-            title="Projects couldn't load"
-            message={error}
-            onRetry={retry}
-          />
-        ) : displayProjects.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="rounded-2xl border border-dashed border-gray-200 p-16 text-center text-gray-400"
-          >
-            No projects found.
-          </motion.div>
+          <ErrorState title="Projects couldn't load" message={error} onRetry={retry} />
+        ) : projects.length === 0 ? (
+          <p className="border-y border-zinc-200 py-16 text-sm text-zinc-500">
+            No projects to show yet. New work lands here as it ships.
+          </p>
         ) : (
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.3, ease: "easeInOut" }}
-              className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
-            >
-              {displayProjects.map((project, i) => (
-                <ProjectCard key={project.id} project={project} index={i} />
+          <>
+            {showFilter ? (
+              <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label="Filter projects">
+                <FilterChip active={activeTab === 'featured'} onClick={() => setActiveTab('featured')}>
+                  Featured
+                </FilterChip>
+                <FilterChip active={activeTab === 'all'} onClick={() => setActiveTab('all')}>
+                  All
+                </FilterChip>
+              </div>
+            ) : null}
+
+            <div className="divide-y divide-zinc-200 border-y border-zinc-200">
+              {displayProjects.map((project, index) => (
+                <ProjectRow
+                  key={project.id}
+                  project={project}
+                  index={index}
+                  caseOpen={openCaseIds.includes(project.id)}
+                  onToggleCase={() => toggleCase(project.id)}
+                  onOpenDetails={() => openDetails(project)}
+                />
               ))}
-            </motion.div>
-          </AnimatePresence>
+            </div>
+          </>
         )}
       </div>
 
-      {selectedProject && (
-        <ProjectModal
-          open={isModalOpen}
-          onClose={handleCloseModal}
-          project={selectedProject}
-        />
-      )}
+      {selectedProject ? (
+        <ProjectModal open={isModalOpen} onClose={closeDetails} project={selectedProject} />
+      ) : null}
     </section>
   );
 };

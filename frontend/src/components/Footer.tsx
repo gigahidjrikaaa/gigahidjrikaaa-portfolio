@@ -1,4 +1,4 @@
-// components/Footer.js
+// components/Footer.tsx
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -24,7 +24,7 @@ const Footer = () => {
       { label: 'Testimonials', href: '/#testimonials' },
       { label: 'Blog', href: '/blog' },
       { label: 'Know more', href: '/more' },
-      { label: 'Contact', href: '/#contact' },
+      { label: 'Get in touch', href: '/#contact' },
     ],
     socials: [
       { name: 'GitHub', href: 'https://github.com/gigahidjrikaaa', icon: Github },
@@ -43,14 +43,14 @@ const Footer = () => {
             <Link
               href="/"
               className="flex items-center gap-2.5 mb-3 group"
-              aria-label="Giga Hidjrika — home"
+              aria-label="Giga Hidjrika home"
             >
-              <Logo className="h-8 w-8 text-zinc-900 transition-transform duration-300 group-hover:rotate-[30deg]" />
-              <span className="text-lg font-semibold tracking-tight text-gray-900">
+              <Logo className="h-8 w-8 text-zinc-900" />
+              <span className="text-lg font-semibold tracking-tight text-zinc-900">
                 {copy.brand}
               </span>
             </Link>
-            <div className="text-sm text-gray-500 text-center md:text-left">
+            <div className="text-sm text-zinc-500 text-center md:text-left">
               {copy.rights}
             </div>
           </div>
@@ -63,14 +63,14 @@ const Footer = () => {
                 href={item.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="relative p-2 text-gray-500 hover:text-gray-900 transition-colors duration-300 group"
+                className="relative p-2 text-zinc-500 hover:text-zinc-900 transition-colors duration-300 group"
                 whileHover={{ y: -3 }}
                 transition={{ duration: 0.2 }}
               >
-                <span className="absolute inset-0 rounded-full bg-gray-100 border border-gray-200 scale-0 group-hover:scale-100 transition-transform duration-300"></span>
+                <span className="absolute inset-0 rounded-full bg-zinc-100 border border-zinc-200 scale-0 group-hover:scale-100 transition-transform duration-300"></span>
                 <item.icon className="h-5 w-5 relative z-10" aria-hidden="true" />
                 <span className="sr-only">{item.name}</span>
-                <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-xs text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300">{item.name}</span>
+                <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-xs text-zinc-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300">{item.name}</span>
               </motion.a>
             ))}
           </div>
@@ -81,7 +81,7 @@ const Footer = () => {
               <Link
                 key={link.href}
                 href={link.href}
-                className="text-gray-500 hover:text-gray-900 transition-colors duration-300"
+                className="text-zinc-500 hover:text-zinc-900 transition-colors duration-300"
               >
                 {link.label}
               </Link>
@@ -89,9 +89,9 @@ const Footer = () => {
           </div>
         </div>
 
-        <div className="mt-6 h-px w-full bg-gray-200"></div>
+        <div className="mt-6 h-px w-full bg-zinc-200"></div>
 
-        <div className="mt-6 text-xs text-center text-gray-500">
+        <div className="mt-6 text-xs text-center text-zinc-500">
           {copy.attribution}
         </div>
       </div>

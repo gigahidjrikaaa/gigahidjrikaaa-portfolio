@@ -28,15 +28,18 @@ Use authentic visuals (real project/product imagery and personal assets) over ge
 
 ## Brand & Visual Identity (verified against code, Oct 2026)
 
-### Logo — "The Node & The Orbit"
-- Concept (`src/components/Logo.tsx`): the **G** is abstracted into an enclosing orbital ring (dashed arc, `stroke-dasharray: 180 70`), the orbit's target node is a solid dot, and the **H** becomes two connected vertical nodes (a network/server mark). Represents networking, technology, full-stack connectivity.
-- Favicon/`public/logo.svg`: the mark in white on a black rounded tile (`#0A0A0A`, 24px corner radius).
-- The mark inherits `currentColor` (monochrome only — never recolor it with brand accents).
-- **The `Logo` component is the only brand mark**: it renders in the Navbar (h-7, zinc-900, slow rotate on hover) and the Footer (h-8 + "Giga Hidjrika" wordmark). Never substitute text tiles ("GH") or bracket wordmarks ("[GigaDev]") for it again.
+### Logo — "The Prompt G" (rebuilt Dec 2026)
+- Concept (`src/components/Logo.tsx`): a geometric **G** whose bar carries on, after a short gap, as an **emerald underscore**. It reads as a command prompt waiting for input. One shape, one accent, nothing else. Aim: "subtle hardcore dev".
+- The G is `currentColor`; the underscore is `var(--accent-color, #10b981)`. On hover of the surrounding link (which needs the `group` class) the underscore blinks like a cursor (`.logo-cursor` in `globals.css`; disabled by the global reduced-motion rule).
+- Favicon: `src/app/icon.svg` and `public/logo.svg`, white mark + emerald underscore on a black rounded tile (`#0A0A0A`, 22 radius).
+- **The `Logo` component is the only brand mark**: Navbar (h-7), Footer (h-8 + "Giga Hidjrika" wordmark) and the admin shell header (h-9). Never substitute text tiles ("GH") or bracket wordmarks ("[GigaDev]") for it.
 
 ### Typography
 - **Headings: Sora** (variable). **Body: Instrument Sans** (variable). Both self-hosted via `next/font/google` in `src/app/layout.tsx`, declared directly as `--font-heading` / `--font-body` on `<html>` (merged resolution Oct 2026: the redesign switched from the original Poppins/Roboto — do not reintroduce those, and never add a Google Fonts `<link>` or CSS `@import`).
-- Recurring detail: tiny uppercase labels with wide tracking (`text-[10px] uppercase tracking-[0.2em]`).
+- **Section headers (Dec 2026 de-slop):** headline only, left aligned, one colour (`text-zinc-900`, about `text-3xl md:text-5xl font-semibold tracking-tight`), with an optional single sentence directly below (`max-w-[60ch] text-zinc-600`). **No** small uppercase wide-tracked eyebrow labels, **no** split header (headline left, paragraph floating right), **no** two-tone headline, **no** section numbers.
+- **Visible text:** no em/en dashes (comma, period or hyphen), no `·` separator chains, sentence case for buttons, nav, dates and labels. One label per intent: every contact CTA is "Get in touch".
+- **Radius scale:** containers and images `rounded-2xl`, buttons and inputs `rounded-lg`, filter/tag chips `rounded-full`.
+- **Decorations removed (do not reintroduce):** rotating text badge, corner orbit circles, background grid, polaroid stacks with fake captions, scroll cues, percent skill bars, pills overlaid on images, decorative status dots.
 
 ### Color System
 - **Core: black & white only** (Tailwind `zinc` scale), light-first. **Light-only since the Oct 2026 redesign** — the dark-mode ThemeToggle was removed; `.dark` tokens remain in globals.css but nothing activates them.
@@ -45,11 +48,11 @@ Use authentic visuals (real project/product imagery and personal assets) over ge
 - Neutrals and one dark section provide contrast; hierarchy comes from typography, spacing, and grayscale — not added hues.
 
 ### Visual Motifs
-- **Polaroid/film cards**: white-framed photos with small monospace captions carrying honest metadata only (name, "Portrait", place, year). Grayscale → color on hover. Fake jargon labels (`IMG_9042`, `SYS_INIT_OK`, `ACT_1`) were removed as AI-slop — do not reintroduce them.
-- **Status indicators are calm**: a static emerald dot may mark real semantic state (availability, active project, live count), but no pulsing/`animate-ping` glows and no drop-shadow glows on dots.
-- **No neon**: no cyan/pink gradients, glass cards with neon rings, animated corner brackets, or glow shadows. Project cards are white, zinc-bordered, with grayscale-to-color images and zinc-900/outline button pairs.
-- **Code/decorative geometry**: `CodeBrackets`, `GridPattern`, `BackgroundBlob`, `OrbitalRings`, `FloatingShapes` (in `components/decorations/`) — subtle, low-opacity, currentColor-based, never competing with content.
-- **Orbital/global imagery**: the Three.js globe with pulsing location dots and animated arcs ties back to the logo's orbit concept (globe dots/arcs are the one sanctioned animated-dot context).
+- **Photos** (Dec 2026): one large portrait in the hero (`rounded-2xl`, visible on mobile) and one in About; no polaroid frames or caption stickers.
+- **Status indicators are calm**: real state is said in plain emerald text ("Available for work", "Current", "Active"). No dots by default, and no pulsing/`animate-ping` glows.
+- **No neon**: no cyan/pink gradients, glass cards with neon rings, animated corner brackets, or glow shadows.
+- **Decorative geometry removed (Dec 2026):** `CodeBrackets`, `GridPattern`, `FloatingShapes`, `BackgroundBlob`, `OrbitalRings` and the `decorations/sections/*Graphic` files were deleted. Do not reintroduce background decorations.
+- **Orbital/global imagery**: the Three.js globe on `/more` ties back to the earlier orbit concept (globe dots/arcs are the one sanctioned animated-dot context).
 
 ### Motion
 - Framer Motion throughout; entrance reveals (0.6–1.1s, expo-out easing) and spring-based hover micro-interactions.

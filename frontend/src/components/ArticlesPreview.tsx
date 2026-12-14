@@ -10,7 +10,6 @@ import { postExcerpt } from "@/lib/blogContent";
 import { ArrowUpRight, Newspaper } from "lucide-react";
 
 const copy = {
-  eyebrow: "BLOG",
   title: "Read my articles",
   subtitle: "Notes from real projects: architecture decisions, mistakes, and what worked in production.",
   cta: "View all articles",
@@ -58,18 +57,15 @@ export default function ArticlesPreview() {
           {...fadeUp(0)}
         >
           <div className="max-w-2xl">
-            <span className="text-xs font-semibold uppercase tracking-[0.25em] text-gray-500">
-              {copy.eyebrow}
-            </span>
-            <h2 className="mt-2 text-3xl font-semibold text-gray-900 sm:text-4xl lg:text-5xl">
+            <h2 className="text-3xl font-semibold text-zinc-900 sm:text-4xl lg:text-5xl">
               {copy.title}
             </h2>
-            <p className="mt-4 text-gray-600 leading-relaxed">{copy.subtitle}</p>
+            <p className="mt-4 max-w-[60ch] text-zinc-600 leading-relaxed">{copy.subtitle}</p>
           </div>
 
           <Link
             href="/blog"
-            className="inline-flex items-center gap-2 rounded-full bg-gray-900 px-5 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-white transition-colors hover:bg-gray-700"
+            className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-800"
             aria-label={copy.openBlog}
           >
             {copy.cta}
@@ -86,11 +82,11 @@ export default function ArticlesPreview() {
           />
         ) : posts.length === 0 ? (
           <motion.div
-            className="rounded-2xl border border-gray-200 bg-gray-50 p-6 text-gray-600"
+            className="rounded-2xl border border-zinc-200 bg-zinc-50 p-6 text-zinc-600"
             {...fadeUp(0.1)}
           >
             <p>{copy.empty}</p>
-            <Link href="/blog" className="mt-3 inline-block text-sm font-semibold text-gray-900 hover:underline">
+            <Link href="/blog" className="mt-3 inline-block text-sm font-semibold text-zinc-900 hover:underline">
               {copy.cta} →
             </Link>
           </motion.div>
@@ -128,24 +124,21 @@ export default function ArticlesPreview() {
                     ) : null}
                   </div>
                   <div className="flex flex-1 flex-col p-6 md:p-7">
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                    <div className="flex items-center gap-2.5 text-xs text-zinc-500">
                       {publishedAt ? <span>{publishedAt}</span> : null}
                       {readTime ? (
-                        <>
-                          <span aria-hidden>·</span>
-                          <span className="tabular-nums">{readTime}</span>
-                        </>
+                        <span className="tabular-nums">{readTime}</span>
                       ) : null}
                     </div>
-                    <h3 className="mt-3 text-2xl font-semibold tracking-tight text-gray-900">
+                    <h3 className="mt-3 text-2xl font-semibold tracking-tight text-zinc-900">
                       {post.title}
                     </h3>
                     {postExcerpt(post) ? (
-                      <p className="mt-3 text-sm leading-relaxed text-gray-600 line-clamp-3">
+                      <p className="mt-3 text-sm leading-relaxed text-zinc-600 line-clamp-3">
                         {postExcerpt(post)}
                       </p>
                     ) : null}
-                    <span className="mt-auto inline-flex items-center gap-1.5 pt-6 text-sm font-semibold text-gray-900">
+                    <span className="mt-auto inline-flex items-center gap-1.5 pt-6 text-sm font-semibold text-zinc-900">
                       {isExternal
                         ? `Read on ${post.external_source || "External Site"}`
                         : copy.readOnBlog}
@@ -155,7 +148,7 @@ export default function ArticlesPreview() {
                 </>
               );
               const featuredClasses =
-                "group flex h-full flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl";
+                "group flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl";
               return (
                 <motion.div
                   key={post.id}
@@ -187,40 +180,34 @@ export default function ArticlesPreview() {
 
                 const Row = (
                   <>
-                    <span aria-hidden className="text-sm font-semibold tabular-nums text-zinc-300">
-                      {String(index + 2).padStart(2, "0")}
-                    </span>
                     <span className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 text-xs text-gray-500">
+                      <div className="flex items-center gap-2.5 text-xs text-zinc-500">
                         {post.category ? (
-                          <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-gray-600">
+                          <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-zinc-600">
                             {post.category}
                           </span>
                         ) : null}
                         {publishedAt ? <span>{publishedAt}</span> : null}
                         {readTime ? (
-                          <>
-                            <span aria-hidden>·</span>
-                            <span className="tabular-nums">{readTime}</span>
-                          </>
+                          <span className="tabular-nums">{readTime}</span>
                         ) : null}
                       </div>
-                      <h3 className="mt-2.5 text-lg font-semibold leading-snug tracking-tight text-gray-900 transition-colors group-hover:text-zinc-600">
+                      <h3 className="mt-2.5 text-lg font-semibold leading-snug tracking-tight text-zinc-900 transition-colors group-hover:text-zinc-600">
                         {post.title}
                       </h3>
                       {postExcerpt(post) ? (
-                        <p className="mt-2 text-sm leading-relaxed text-gray-600 line-clamp-2">
+                        <p className="mt-2 text-sm leading-relaxed text-zinc-600 line-clamp-2">
                           {postExcerpt(post)}
                         </p>
                       ) : null}
                     </span>
-                    <span className="self-center rounded-full border border-gray-200 p-2 text-gray-400 transition-all duration-300 group-hover:border-gray-900 group-hover:bg-gray-900 group-hover:text-white">
+                    <span className="self-center rounded-full border border-zinc-200 p-2 text-zinc-400 transition-all duration-300 group-hover:border-zinc-900 group-hover:bg-zinc-900 group-hover:text-white">
                       <ArrowUpRight className="h-4 w-4" />
                     </span>
                   </>
                 );
                 const rowClasses =
-                  "group flex w-full items-start gap-5 border-t border-gray-200 px-2 py-6 text-left transition-colors first:border-t-0 hover:bg-gray-50/60";
+                  "group flex w-full items-start gap-5 border-t border-zinc-200 px-2 py-6 text-left transition-colors first:border-t-0 hover:bg-zinc-50/60";
                 const rowMotion = { ...fadeUp(0.18 + index * 0.08) };
 
                 return isExternal ? (
@@ -244,13 +231,6 @@ export default function ArticlesPreview() {
                 );
               })}
 
-              <Link
-                href="/blog"
-                className="mt-2 inline-flex items-center gap-2 px-2 text-sm font-semibold text-gray-900 hover:underline"
-              >
-                {copy.cta}
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
             </div>
           </div>
         )}
