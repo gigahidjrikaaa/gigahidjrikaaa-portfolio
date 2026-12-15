@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import AdminModal from "@/components/admin/AdminModal";
 import ImageMediaField from "@/components/admin/ImageMediaField";
+import UrlPreviewCapture from "@/components/admin/UrlPreviewCapture";
 import AdminField from "@/components/admin/form/AdminField";
 import FormSection from "@/components/admin/form/FormSection";
 import ToggleRow from "@/components/admin/form/ToggleRow";
@@ -671,7 +672,14 @@ const ProjectForm: React.FC<ProjectFormProps> = ({ project, images = [], onSave,
           </FormSection>
 
           <FormSection id="project-images" title="Images">
-            <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+            <UrlPreviewCapture
+              liveUrl={formData.live_url || ""}
+              onUse={(imageUrl, target) => {
+                setDirty(true);
+                setFormData((prev) => ({ ...prev, [target]: imageUrl }));
+              }}
+            />
+            <div className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
               <AdminField id="image_url" label="Cover image" optional>
                 {({ id }) => (
                   <ImageMediaField

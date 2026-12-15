@@ -170,11 +170,6 @@ const rowVariants: Variants = {
   show: { transition: { staggerChildren: 0.07, delayChildren: 0.05 } },
 };
 
-const ruleVariants: Variants = {
-  hidden: { scaleX: 0 },
-  show: { scaleX: 1, transition: { duration: 0.9, ease: EASE } },
-};
-
 /**
  * Image that is uncovered by a panel sliding away, then drifts slightly
  * slower than the page while it passes through the viewport.
@@ -187,7 +182,7 @@ function CaseMedia({ src, alt }: { src: string; alt: string }) {
   return (
     <div
       ref={ref}
-      className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100"
+      className="relative aspect-[16/9] overflow-hidden bg-zinc-100"
     >
       <motion.div
         className="absolute inset-x-0 -top-[6%] -bottom-[6%]"
@@ -197,11 +192,11 @@ function CaseMedia({ src, alt }: { src: string; alt: string }) {
           show: { scale: 1, opacity: 1, transition: { duration: 1, ease: EASE } },
         }}
       >
-        <Image src={src} alt={alt} fill sizes="(max-width: 1024px) 100vw, 58vw" className="object-cover" />
+        <Image src={src} alt={alt} fill sizes="(max-width: 767px) 100vw, 50vw" className="object-cover" />
       </motion.div>
       <motion.span
         aria-hidden
-        className="absolute inset-0 z-10 origin-top bg-zinc-100"
+        className="absolute inset-0 z-10 origin-top bg-zinc-50"
         variants={{
           hidden: { scaleY: 1 },
           show: { scaleY: 0, transition: { duration: 0.9, ease: EASE, delay: 0.15 } },
@@ -274,15 +269,15 @@ function FilterChip({
 
 function ProjectsSkeleton() {
   return (
-    <div className="divide-y divide-zinc-200 border-y border-zinc-200" aria-hidden="true">
+    <div className="grid gap-6 md:grid-cols-2" aria-hidden="true">
       {[0, 1].map((row) => (
-        <div key={row} className="grid grid-cols-1 gap-8 py-12 lg:grid-cols-12 lg:gap-10">
-          <div className="space-y-4 lg:col-span-7">
-            <div className="h-6 w-20 animate-pulse rounded-full bg-zinc-100" />
+        <div key={row} className="overflow-clip rounded-2xl border border-zinc-200 p-6">
+          <div className="space-y-4">
+            <div className="mb-6 aspect-[16/9] animate-pulse rounded-xl bg-zinc-100" />
             <div className="h-10 w-3/4 animate-pulse rounded bg-zinc-100 md:h-14" />
             <div className="h-4 w-full max-w-[36ch] animate-pulse rounded bg-zinc-100" />
           </div>
-          <div className="space-y-3 lg:col-span-4 lg:col-start-9">
+          <div className="mt-6 space-y-3 border-t border-zinc-200 pt-4">
             <div className="h-4 w-24 animate-pulse rounded bg-zinc-100" />
             <div className="h-4 w-16 animate-pulse rounded bg-zinc-100" />
             <div className="h-4 w-40 animate-pulse rounded bg-zinc-100" />
@@ -293,7 +288,7 @@ function ProjectsSkeleton() {
   );
 }
 
-interface ProjectRowProps {
+interface ProjectCardProps {
   project: ProjectItem;
   index: number;
   caseOpen: boolean;
@@ -301,18 +296,44 @@ interface ProjectRowProps {
   onOpenDetails: () => void;
 }
 
-function ProjectRow({ project, index, caseOpen, onToggleCase, onOpenDetails }: ProjectRowProps) {
+/**
+ * Cover for a project that has no usable image yet: its name set large in
+ * the line colour over blueprint lines, so the card still reads as a card.
+ */
+function TypographicCover({ title }: { title: string }) {
+  const lines = Array.from({ length: 18 }, (_, i) => i * 72 - 200);
+  return (
+    <div className="absolute inset-0 bg-zinc-50" aria-hidden>
+      <svg
+        className="absolute inset-0 h-full w-full text-zinc-200"
+        viewBox="0 0 800 450"
+        preserveAspectRatio="xMidYMid slice"
+        focusable="false"
+      >
+        {lines.map((x) => (
+          <line key={`a${x}`} x1={x} y1={-50} x2={x + 270} y2={500} stroke="currentColor" strokeWidth={1} />
+        ))}
+        {lines.map((x) => (
+          <line key={`b${x}`} x1={x} y1={-50} x2={x - 270} y2={500} stroke="currentColor" strokeWidth={1} />
+        ))}
+      </svg>
+      <span className="absolute inset-x-6 bottom-5 line-clamp-2 text-5xl font-semibold leading-[1.05] tracking-tight text-zinc-300 md:text-6xl">
+        {title}
+      </span>
+      <span className="absolute right-6 top-5 h-10 w-10 rounded-full border-2 border-emerald-300" />
+    </div>
+  );
+}
+
+function ProjectCard({ project, index, caseOpen, onToggleCase, onOpenDetails }: ProjectCardProps) {
   const reduceMotion = useReducedMotion();
-  const mainImageUrl = getMainImageUrl(project);
-  const extraImages = getExtraImages(project, mainImageUrl);
+  const coverUrl = getMainImageUrl(project);
+  const extraImages = getExtraImages(project, coverUrl);
   const showCaseToggle = hasCaseStudyContent(project);
   const panelId = `project-case-panel-${project.id}`;
   const description = textLines(project.description);
   const tech = (project.tech_stack ?? []).map((item) => item.trim()).filter(Boolean).slice(0, 8);
   const role = (project.role ?? '').trim();
-
-  // Without an image the title carries the whole row, so it is set larger.
-  const titleClass = mainImageUrl ? 'text-3xl md:text-5xl' : 'text-4xl md:text-6xl';
 
   return (
     <motion.article
@@ -320,91 +341,73 @@ function ProjectRow({ project, index, caseOpen, onToggleCase, onOpenDetails }: P
       initial="hidden"
       whileInView="show"
       viewport={{ once: true, amount: 0.15 }}
-      className="relative"
+      style={{ transitionDelay: `${index * 0.08}s` }}
     >
-      {index > 0 ? (
-        <motion.span
-          aria-hidden
-          className="absolute inset-x-0 top-0 h-px origin-left bg-zinc-200"
-          variants={ruleVariants}
-        />
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-8 py-12 md:py-16 lg:grid-cols-12 lg:gap-10">
-        <div className="lg:col-span-7">
-          {mainImageUrl ? (
-            <motion.div variants={fadeUp} className="mb-8">
-              <CaseMedia src={mainImageUrl} alt={`${project.title} interface`} />
-            </motion.div>
-          ) : null}
-
-          {(project.is_active || tech.length > 0) && (
-            <motion.div variants={fadeUp} className="mb-4 flex flex-wrap items-center gap-3">
-              <StatusPill active={project.is_active} />
-              {tech.length > 0 ? (
-                <ul className="flex flex-wrap gap-1.5">
-                  {tech.map((item) => (
-                    <li
-                      key={item}
-                      className="rounded-full border border-zinc-200 px-2.5 py-0.5 text-xs text-zinc-600"
-                    >
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </motion.div>
+      {/* The lift on hover lives on a plain div so it does not fight the reveal's transform. */}
+      <div className="group flex h-full flex-col overflow-clip rounded-2xl border border-zinc-200 bg-white transition-[box-shadow,transform] duration-500 ease-out hover:-translate-y-1 hover:shadow-[0_28px_56px_-28px_rgba(24,24,27,0.35)]">
+        <motion.div variants={fadeUp} className="relative aspect-[16/9] overflow-hidden bg-zinc-100">
+          {coverUrl ? (
+            <CaseMedia src={coverUrl} alt={`${project.title} interface`} />
+          ) : (
+            <TypographicCover title={project.title} />
           )}
+          {project.is_active ? (
+            <span className="absolute left-4 top-4 z-10">
+              <StatusPill active />
+            </span>
+          ) : null}
+        </motion.div>
 
-          <MaskedTitle text={project.title} className={cn(titleClass, 'max-w-[16ch]')} />
+        <div className="flex flex-1 flex-col p-6 md:p-8">
+          <MaskedTitle text={project.title} className="text-2xl md:text-3xl" />
 
           {project.tagline && project.tagline.trim() ? (
-            <motion.p
-              variants={fadeUp}
-              className="mt-4 max-w-[52ch] text-lg leading-relaxed text-zinc-600"
-            >
+            <motion.p variants={fadeUp} className="mt-3 max-w-[52ch] text-base leading-relaxed text-zinc-600">
               {project.tagline}
             </motion.p>
           ) : null}
-        </div>
 
-        <motion.div
-          variants={fadeUp}
-          className="flex flex-col items-start lg:col-span-4 lg:col-start-9 lg:pt-2"
-        >
+          {tech.length > 0 ? (
+            <motion.ul variants={fadeUp} className="mt-4 flex flex-wrap gap-1.5">
+              {tech.map((item) => (
+                <li key={item} className="rounded-full border border-zinc-200 px-2.5 py-0.5 text-xs text-zinc-600">
+                  {item}
+                </li>
+              ))}
+            </motion.ul>
+          ) : null}
+
           {role || project.team_size > 0 ? (
-            <dl className="w-full border-t border-zinc-200 text-sm">
+            <motion.dl variants={fadeUp} className="mt-6 grid grid-cols-2 gap-4 border-t border-zinc-200 pt-4 text-sm">
               {role ? (
-                <div className="flex items-baseline justify-between gap-4 border-b border-zinc-200 py-2.5">
+                <div>
                   <dt className="text-zinc-500">Role</dt>
-                  <dd className="text-right font-medium text-zinc-900">{role}</dd>
+                  <dd className="mt-0.5 font-medium text-zinc-900">{role}</dd>
                 </div>
               ) : null}
               {project.team_size > 0 ? (
-                <div className="flex items-baseline justify-between gap-4 border-b border-zinc-200 py-2.5">
+                <div>
                   <dt className="text-zinc-500">Team</dt>
-                  <dd className="text-right font-medium text-zinc-900">{teamLabel(project.team_size)}</dd>
+                  <dd className="mt-0.5 font-medium text-zinc-900">{teamLabel(project.team_size)}</dd>
                 </div>
               ) : null}
-            </dl>
+            </motion.dl>
           ) : null}
 
-          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+          <motion.div variants={fadeUp} className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             {project.live_url ? <RowLink href={project.live_url}>Live demo</RowLink> : null}
             {project.github_url ? <RowLink href={project.github_url}>Source</RowLink> : null}
-            {project.case_study_url ? (
-              <RowLink href={project.case_study_url}>Case study</RowLink>
-            ) : null}
-          </div>
+            {project.case_study_url ? <RowLink href={project.case_study_url}>Case study</RowLink> : null}
+          </motion.div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
+          <motion.div variants={fadeUp} className="mt-6 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={onOpenDetails}
               className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/20"
             >
               View details
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+              <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
             </button>
             {showCaseToggle ? (
               <button
@@ -426,11 +429,9 @@ function ProjectRow({ project, index, caseOpen, onToggleCase, onOpenDetails }: P
                 />
               </button>
             ) : null}
-          </div>
-        </motion.div>
+          </motion.div>
 
-        {showCaseToggle ? (
-          <div className="lg:col-span-12">
+          {showCaseToggle ? (
             <AnimatePresence initial={false}>
               {caseOpen ? (
                 <motion.div
@@ -462,18 +463,14 @@ function ProjectRow({ project, index, caseOpen, onToggleCase, onOpenDetails }: P
                       y: 0,
                       transition: { delay: reduceMotion ? 0 : 0.2, duration: 0.4, ease: EASE },
                     }}
-                    className="border-t border-zinc-200 pt-8"
+                    className="mt-6 space-y-6 border-t border-zinc-200 pt-6"
                   >
-                    <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-                      <CaseBlock title="Overview" lines={description} />
-                      <CaseBlock title="Problem" lines={textLines(project.challenges)} />
-                      <CaseBlock title="What I built" lines={textLines(project.solutions)} />
-                    </div>
-                    <div className="mt-8 border-t border-zinc-200 pt-6">
-                      <CaseBlock title="Result" lines={textLines(project.impact)} />
-                    </div>
+                    <CaseBlock title="Overview" lines={description} />
+                    <CaseBlock title="Problem" lines={textLines(project.challenges)} />
+                    <CaseBlock title="What I built" lines={textLines(project.solutions)} />
+                    <CaseBlock title="Result" lines={textLines(project.impact)} />
                     {extraImages.length > 0 ? (
-                      <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                      <div className="grid grid-cols-2 gap-3">
                         {extraImages.map((image) => (
                           <div
                             key={image.id}
@@ -487,7 +484,7 @@ function ProjectRow({ project, index, caseOpen, onToggleCase, onOpenDetails }: P
                                   : `${project.title} additional view`
                               }
                               fill
-                              sizes="(max-width: 640px) 50vw, 30vw"
+                              sizes="(max-width: 767px) 50vw, 25vw"
                               className="object-cover"
                             />
                           </div>
@@ -498,8 +495,8 @@ function ProjectRow({ project, index, caseOpen, onToggleCase, onOpenDetails }: P
                 </motion.div>
               ) : null}
             </AnimatePresence>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
     </motion.article>
   );
@@ -593,9 +590,9 @@ const Projects = ({ initialProjects = null }: ProjectsProps) => {
               </div>
             ) : null}
 
-            <div className="border-y border-zinc-200">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
               {displayProjects.map((project, index) => (
-                <ProjectRow
+                <ProjectCard
                   key={project.id}
                   project={project}
                   index={index}
