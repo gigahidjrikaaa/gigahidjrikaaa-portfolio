@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, ExternalLink } from "lucide-react";
+import SectionBackdrop from "@/components/SectionBackdrop";
 
 const modes = [
   {
@@ -76,8 +77,9 @@ const Highlights = () => {
   return (
     <section
       id="highlights"
-      className="relative bg-zinc-50 py-24 md:py-32"
+      className="relative overflow-clip bg-zinc-50 py-24 md:py-32"
     >
+      <SectionBackdrop variant="streams" />
       <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* ── Header ────────────────────────────────────────────── */}

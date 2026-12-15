@@ -16,6 +16,7 @@ import {
 } from '@/lib/certificateMeta';
 import { decodeEntities } from '@/lib/text';
 import CertificateModal from './CertificateModal';
+import SectionBackdrop from '@/components/SectionBackdrop';
 
 const statusOrder: Record<string, number> = {
   active: 0,
@@ -81,8 +82,9 @@ const Certificates = () => {
   };
 
   return (
-    <section id="certificates" className="bg-zinc-50 py-24 md:py-32">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="certificates" className="relative overflow-clip bg-zinc-50 py-24 md:py-32">
+      <SectionBackdrop variant="dots" />
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* Header */}
         <motion.div

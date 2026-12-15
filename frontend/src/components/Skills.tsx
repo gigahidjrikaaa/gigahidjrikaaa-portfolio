@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { apiService, SkillResponse } from '@/services/api';
 import { useApiData } from '@/hooks/useApiData';
+import SectionBackdrop from '@/components/SectionBackdrop';
 
 // Plain level words instead of percent meters. Proficiency is a 1-5 rating.
 function levelLabel(proficiency: number | null | undefined): string {
@@ -33,8 +34,9 @@ const Skills = () => {
   const lastSpansFull = categories.length % 2 === 1;
 
   return (
-    <section id="skills" className="relative bg-zinc-50 py-24 md:py-32">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="skills" className="relative overflow-clip bg-zinc-50 py-24 md:py-32">
+      <SectionBackdrop variant="ticks" />
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* Header */}
         <motion.div

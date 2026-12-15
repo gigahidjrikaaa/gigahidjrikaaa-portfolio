@@ -8,6 +8,7 @@ import { useApiData } from "@/hooks/useApiData";
 import { EASE_OUT } from "@/lib/motion";
 import { decodeEntities } from "@/lib/text";
 import PublicationMarquee, { getFaviconUrl } from "./PublicationMarquee";
+import SectionBackdrop from "@/components/SectionBackdrop";
 
 // ─── utils ────────────────────────────────────────────────────────────────────
 
@@ -248,8 +249,9 @@ const PressMentions = () => {
   const visibleRegular = regular.slice(0, REGULAR_PREVIEW);
 
   return (
-    <section id="press" className="bg-zinc-50 py-24 md:py-32">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="press" className="relative overflow-clip bg-zinc-50 py-24 md:py-32">
+      <SectionBackdrop variant="streams" />
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}

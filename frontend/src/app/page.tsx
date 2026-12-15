@@ -13,6 +13,7 @@ import ArticlesPreview from '@/components/ArticlesPreview';
 import Projects from '@/components/Projects';
 import Testimonials from '@/components/Testimonials';
 import Contact from '@/components/Contact';
+import SectionBackdrop from '@/components/SectionBackdrop';
 import {
   getProfileISR,
   getProjectsISR,
@@ -26,8 +27,9 @@ export const revalidate = 300;
 
 function KnowMoreBand() {
   return (
-    <section aria-label="Credentials" className="border-y border-zinc-200 bg-white">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section aria-label="Credentials" className="relative overflow-clip border-y border-zinc-200 bg-white">
+      <SectionBackdrop variant="streams" />
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
         <Link
           href="/credentials"
           className="group flex flex-wrap items-center justify-between gap-4 py-8 md:py-10"

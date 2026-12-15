@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
 import { apiService, CertificateResponse } from '@/services/api';
 import { useApiData } from '@/hooks/useApiData';
+import SectionBackdrop from '@/components/SectionBackdrop';
 
 const MAX_ROWS = 4;
 
@@ -21,8 +22,9 @@ const CredentialStrip = () => {
   // Quiet failure with a way back in, matching the other homepage sections.
   if (error && certificates.length === 0) {
     return (
-      <section aria-label="Certificates" className="bg-white pb-24 md:pb-32">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+      <section aria-label="Certificates" className="relative overflow-clip bg-white pb-24 md:pb-32">
+        <SectionBackdrop variant="ledger" />
+        <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
           <p className="text-sm text-zinc-500">
             Certificates could not be loaded right now.
           </p>
@@ -43,8 +45,9 @@ const CredentialStrip = () => {
   if (certificates.length === 0) return null;
 
   return (
-    <section id="certificates" className="bg-white pb-24 md:pb-32">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="certificates" className="relative overflow-clip bg-white pb-24 md:pb-32">
+      <SectionBackdrop variant="ledger" />
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* Header */}
         <motion.div

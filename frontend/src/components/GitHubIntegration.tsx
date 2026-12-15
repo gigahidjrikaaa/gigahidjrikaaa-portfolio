@@ -9,6 +9,7 @@ import CountUp from "@/components/CountUp";
 import { apiService } from "@/services/api";
 import { EASE_OUT } from "@/lib/motion";
 import { normalizeDashes } from "@/lib/text";
+import SectionBackdrop from "@/components/SectionBackdrop";
 
 const copy = {
   title: "Open source",
@@ -254,8 +255,9 @@ const GitHubIntegration = () => {
 
   if (loading) {
     return (
-      <section className="bg-white py-24 md:py-32">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-clip bg-white py-24 md:py-32">
+        <SectionBackdrop variant="blueprint" />
+        <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
           <LoadingAnimation label={copy.loading} />
         </div>
       </section>
@@ -264,8 +266,9 @@ const GitHubIntegration = () => {
 
   if (error) {
     return (
-      <section className="bg-white py-24 md:py-32">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-clip bg-white py-24 md:py-32">
+        <SectionBackdrop variant="blueprint" />
+        <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <h2 className="text-3xl md:text-5xl font-semibold tracking-tight text-zinc-900">
               {copy.title}
@@ -289,8 +292,9 @@ const GitHubIntegration = () => {
   }
 
   return (
-    <section aria-labelledby="github-section-title" className="bg-white py-24 md:py-32">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section aria-labelledby="github-section-title" className="relative overflow-clip bg-white py-24 md:py-32">
+      <SectionBackdrop variant="blueprint" />
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}

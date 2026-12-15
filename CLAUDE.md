@@ -51,7 +51,8 @@ Use authentic visuals (real project/product imagery and personal assets) over ge
 - **Photos** (Dec 2026): one large portrait in the hero (`rounded-2xl`, visible on mobile) and one in About; no polaroid frames or caption stickers.
 - **Status indicators are calm**: real state is said in plain emerald text ("Available for work", "Current", "Active"). No dots by default, and no pulsing/`animate-ping` glows.
 - **No neon**: no cyan/pink gradients, glass cards with neon rings, animated corner brackets, or glow shadows.
-- **Decorative geometry removed (Dec 2026):** `CodeBrackets`, `GridPattern`, `FloatingShapes`, `BackgroundBlob`, `OrbitalRings` and the `decorations/sections/*Graphic` files were deleted. Do not reintroduce background decorations.
+- **Decorative geometry removed (Dec 2026):** `CodeBrackets`, `GridPattern`, `FloatingShapes`, `BackgroundBlob`, `OrbitalRings` and the `decorations/sections/*Graphic` files were deleted. The only sanctioned section background is `SectionBackdrop` (`src/components/SectionBackdrop.tsx`): one gray line pattern per section plus one thin emerald accent line, drawn in code, never images or video.
+- New sections pick one of the existing `SectionBackdrop` variants (`orbits`, `blueprint`, `streams`, `waves`, `ledger`, `nodes`, `ticks`, `dots`, `stripes`, `converge`) rather than inventing a new decoration.
 - **Orbital/global imagery**: the Three.js globe on `/credentials` (the former `/more` page) ties back to the earlier orbit concept (globe dots/arcs are the one sanctioned animated-dot context).
 
 ### Motion

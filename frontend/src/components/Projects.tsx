@@ -10,6 +10,7 @@ import ProjectModal from './ProjectModal';
 import ErrorState from '@/components/ui/ErrorState';
 import { useApiData } from '@/hooks/useApiData';
 import { cn } from '@/lib/utils';
+import SectionBackdrop from '@/components/SectionBackdrop';
 
 export interface ProjectItem {
   id: number;
@@ -546,8 +547,9 @@ const Projects = ({ initialProjects = null }: ProjectsProps) => {
   };
 
   return (
-    <section id="projects" className="relative bg-white py-24 md:py-32">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="projects" className="relative overflow-clip bg-white py-24 md:py-32">
+      <SectionBackdrop variant="blueprint" />
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}

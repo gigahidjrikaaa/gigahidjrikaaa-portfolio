@@ -9,6 +9,7 @@ import { apiService, ExperienceResponse } from '@/services/api';
 import { useApiData } from '@/hooks/useApiData';
 import ExperienceModal from './ExperienceModal';
 import { roleMeta } from '@/lib/experienceMeta';
+import SectionBackdrop from '@/components/SectionBackdrop';
 
 // Pull a plain-text preview from markdown-ish description string
 function descriptionPreview(raw: string, maxLen = 160): string {
@@ -84,8 +85,9 @@ const Experience = () => {
   const locationNote = experience.find((item) => item.location?.trim())?.location?.trim() ?? '';
 
   return (
-    <section id="experience" className="relative bg-zinc-50 py-24 md:py-32">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="experience" className="relative overflow-clip bg-zinc-50 py-24 md:py-32">
+      <SectionBackdrop variant="nodes" />
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* Header */}
         <motion.div

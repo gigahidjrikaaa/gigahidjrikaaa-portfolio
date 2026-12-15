@@ -10,6 +10,7 @@ import LoadingAnimation from '@/components/ui/LoadingAnimation';
 import ErrorState from '@/components/ui/ErrorState';
 import { useApiData } from '@/hooks/useApiData';
 import EducationModal from './EducationModal';
+import SectionBackdrop from '@/components/SectionBackdrop';
 
 /** Period strings may arrive with en/em dashes; render them as plain prose. */
 const formatPeriod = (period: string) => period.replace(/\s*[–—]\s*/g, ' to ');
@@ -24,8 +25,9 @@ const Education = () => {
   const close = () => { setModalOpen(false); setSelected(null); };
 
   return (
-    <section id="education" className="relative bg-white py-24 md:py-32">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="education" className="relative overflow-clip bg-white py-24 md:py-32">
+      <SectionBackdrop variant="ledger" />
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* ── Header ─────────────────────────────────────────────── */}
         <motion.div

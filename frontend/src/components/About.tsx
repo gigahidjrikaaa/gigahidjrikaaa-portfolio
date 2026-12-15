@@ -7,6 +7,7 @@ import { MapPin } from 'lucide-react';
 import Image from 'next/image';
 import { apiService, ProfileResponse } from '@/services/api';
 import { EASE_OUT } from '@/lib/motion';
+import SectionBackdrop from '@/components/SectionBackdrop';
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
@@ -55,8 +56,9 @@ const About = () => {
   const availability = profile?.availability || 'Available for work';
 
   return (
-    <section id="about" className="relative bg-zinc-50 py-24 md:py-32">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="about" className="relative overflow-clip bg-zinc-50 py-24 md:py-32">
+      <SectionBackdrop variant="waves" />
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* Header: headline + one sentence */}
         <motion.div {...fadeUp(0)} className="max-w-2xl">

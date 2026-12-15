@@ -8,6 +8,7 @@ import ErrorState from "@/components/ui/ErrorState";
 import { useApiData } from "@/hooks/useApiData";
 import { postExcerpt } from "@/lib/blogContent";
 import { ArrowUpRight, Newspaper } from "lucide-react";
+import SectionBackdrop from "@/components/SectionBackdrop";
 
 const copy = {
   title: "Read my articles",
@@ -48,7 +49,8 @@ export default function ArticlesPreview() {
   });
 
   return (
-    <section id="articles" className="relative overflow-hidden bg-white py-24 md:py-32">
+    <section id="articles" className="relative overflow-clip bg-white py-24 md:py-32">
+      <SectionBackdrop variant="stripes" />
       <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* Header */}

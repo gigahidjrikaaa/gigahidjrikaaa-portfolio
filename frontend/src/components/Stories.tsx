@@ -8,6 +8,7 @@ import { apiService, StoryResponse } from "@/services/api";
 import { useApiData } from "@/hooks/useApiData";
 import { EASE_OUT } from "@/lib/motion";
 import { decodeEntities, isRenderableImage } from "@/lib/text";
+import SectionBackdrop from "@/components/SectionBackdrop";
 
 // Duration each story auto-advances (ms)
 const STORY_DURATION = 5000;
@@ -223,8 +224,9 @@ const Stories = () => {
   if (loading || stories.length === 0) return null;
 
   return (
-    <section id="stories" className="bg-zinc-50 py-24 md:py-32">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="stories" className="relative overflow-clip bg-zinc-50 py-24 md:py-32">
+      <SectionBackdrop variant="stripes" />
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}

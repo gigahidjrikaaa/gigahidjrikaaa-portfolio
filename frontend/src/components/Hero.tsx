@@ -8,6 +8,7 @@ import { apiService } from '@/services/api';
 import Magnetic from './Magnetic';
 import CountUp from './CountUp';
 import { EASE_OUT } from '@/lib/motion';
+import SectionBackdrop from '@/components/SectionBackdrop';
 
 const copy = {
   name: 'Giga Hidjrika Aura Adkhy',
@@ -92,8 +93,9 @@ const Hero = ({ initialProfile = null }: HeroProps) => {
     <section
       id="hero"
       ref={sectionRef}
-      className="relative min-h-[88vh] bg-zinc-50 flex items-center overflow-hidden pt-28 pb-16 md:pt-32 md:pb-20"
+      className="relative min-h-[88vh] bg-zinc-50 flex items-center overflow-clip pt-28 pb-16 md:pt-32 md:pb-20"
     >
+      <SectionBackdrop variant="orbits" />
       <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-center lg:gap-8">
 

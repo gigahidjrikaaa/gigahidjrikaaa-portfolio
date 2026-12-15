@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Star } from "lucide-react";
 import { useApiData } from "@/hooks/useApiData";
 import { apiService, TestimonialResponse } from "@/services/api";
+import SectionBackdrop from "@/components/SectionBackdrop";
 
 // ─── Copy ─────────────────────────────────────────────────────────────────────
 
@@ -188,8 +189,9 @@ const Testimonials = () => {
   return (
     <section
       id="testimonials"
-      className="relative bg-zinc-50 py-24 md:py-32"
+      className="relative overflow-clip bg-zinc-50 py-24 md:py-32"
     >
+      <SectionBackdrop variant="dots" />
       <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div

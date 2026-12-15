@@ -11,6 +11,7 @@ import ErrorState from '@/components/ui/ErrorState';
 import { useApiData } from '@/hooks/useApiData';
 import { EASE_OUT } from '@/lib/motion';
 import { decodeEntities, isRenderableImage } from '@/lib/text';
+import SectionBackdrop from '@/components/SectionBackdrop';
 
 const copy = {
   title: 'Awards',
@@ -36,8 +37,9 @@ const Awards = () => {
   };
 
   return (
-    <section id="awards" className="bg-white py-24 md:py-32">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="awards" className="relative overflow-clip bg-white py-24 md:py-32">
+      <SectionBackdrop variant="ledger" />
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* Header */}
         <motion.div

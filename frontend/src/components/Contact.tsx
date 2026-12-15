@@ -7,6 +7,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { ArrowRight, ArrowUpRight, Check, Download, Loader2 } from 'lucide-react';
 import { apiService, ApiError, ProfileResponse } from '@/services/api';
 import { toDirectDownloadUrl } from '@/utils/googleDrive';
+import SectionBackdrop from '@/components/SectionBackdrop';
 
 const LIMITS = {
   name: 100,
@@ -234,8 +235,9 @@ const Contact = () => {
     'inline-flex items-center gap-1 text-sm text-zinc-500 transition-colors hover:text-zinc-900';
 
   return (
-    <section id="contact" className="border-t border-zinc-200 bg-zinc-50 py-24 md:py-32">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="contact" className="relative overflow-clip border-t border-zinc-200 bg-zinc-50 py-24 md:py-32">
+      <SectionBackdrop variant="converge" />
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid gap-12 lg:grid-cols-[1fr_1.1fr] lg:gap-0">
 
           {/* ── Statement & direct channels ─────────────────────────── */}
