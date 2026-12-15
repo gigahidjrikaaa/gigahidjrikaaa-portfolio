@@ -1,11 +1,12 @@
 "use client";
-import { useState, useEffect } from "react";
-import { Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import AdminModal from "@/components/admin/AdminModal";
 import ImageMediaField from "@/components/admin/ImageMediaField";
 import AdminField from "@/components/admin/form/AdminField";
 import FormSection from "@/components/admin/form/FormSection";
 import ToggleRow from "@/components/admin/form/ToggleRow";
+import TagInput from "@/components/admin/form/TagInput";
 import {
   inputClass,
   textareaClass,
@@ -23,180 +24,206 @@ interface ExperienceFormProps {
   onCancel: () => void;
 }
 
-const titleOptions = [
+/** Suggestions only: the title is free text, the way LinkedIn and job forms have it. */
+const titleSuggestions = [
   "Software Engineer",
   "Full-Stack Developer",
   "Frontend Developer",
   "Backend Developer",
+  "AI Engineer",
+  "Product Manager",
+  "Head of Product",
   "UI/UX Designer",
   "Product Designer",
-  "AI Engineer",
-  "Other",
+  "DevOps Engineer",
+  "Data Scientist",
+  "Community Reviewer",
 ];
 
-const requiredFieldLabels: Record<string, string> = {
-  title: "Role title",
-  title_custom: "Custom title",
+/** LinkedIn's employment types. */
+const employmentTypes = [
+  "Full-time",
+  "Part-time",
+  "Self-employed",
+  "Freelance",
+  "Contract",
+  "Internship",
+  "Apprenticeship",
+  "Volunteer",
+];
+
+const workplaceTypes = ["On-site", "Hybrid", "Remote"];
+
+const skillSuggestions = [
+  "Python", "TypeScript", "JavaScript", "React", "Next.js", "Node.js", "FastAPI", "PostgreSQL",
+  "Redis", "Docker", "AWS", "Solidity", "Machine Learning", "Product Management", "System Design",
+];
+
+const emptyForm = (): ExperienceBase => ({
+  title: "",
+  company: "",
+  location: "",
+  period: "",
+  description: "",
+  company_logo_url: "",
+  is_current: false,
+  employment_type: null,
+  workplace_type: null,
+  skills: null,
+  link_url: null,
+  display_order: 0,
+});
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** "Jan 2025" -> "2025-01"; null when the month name is not recognised. */
+function toMonthValue(name: string, year: string): string | null {
+  const index = MONTHS.indexOf(name.slice(0, 3).toLowerCase());
+  if (index < 0 || !/^\d{4}$/.test(year)) return null;
+  return `${year}-${String(index + 1).padStart(2, "0")}`;
+}
+
+function monthLabel(value: string): string {
+  if (!value) return "";
+  const [year, month] = value.split("-").map(Number);
+  if (!year || !month) return "";
+  return new Date(year, month - 1).toLocaleString("en-US", { month: "short", year: "numeric" });
+}
+
+/** Reads the start and end month back out of text written as "Jan 2025 - Present". */
+function monthsFromPeriod(period: string): { start: string; end: string } {
+  const match = period
+    .trim()
+    .match(/^([A-Za-z]+)\s+(\d{4})(?:\s*-\s*(Present|([A-Za-z]+)\s+(\d{4})))?/i);
+  if (!match) return { start: "", end: "" };
+  const start = toMonthValue(match[1], match[2]);
+  const end = match[3] && match[4] ? toMonthValue(match[4], match[5]) ?? "" : "";
+  return { start: start ?? "", end };
+}
+
+const splitSkills = (value?: string | null) =>
+  (value || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+const fieldLabels: Record<string, string> = {
+  title: "Job title",
   company: "Company",
   location: "Location",
-  period: "Period",
+  start_month: "Start month",
   description: "Description",
+  link_url: "Link",
+  period: "Displayed text",
 };
 
 const ExperienceForm: React.FC<ExperienceFormProps> = ({ experience, onSave, onCancel }) => {
   const { toast } = useToast();
   const confirmDialog = useConfirm();
-  const [formData, setFormData] = useState<ExperienceBase>({
-    title: "",
-    company: "",
-    location: "",
-    period: "",
-    description: "",
-    company_logo_url: "",
-    is_current: false,
-    display_order: 0,
-  });
-  const [titlePreset, setTitlePreset] = useState("");
-  const [titleCustom, setTitleCustom] = useState("");
+  const [formData, setFormData] = useState<ExperienceBase>(emptyForm);
+  const [skills, setSkills] = useState<string[]>([]);
   const [startMonth, setStartMonth] = useState("");
   const [endMonth, setEndMonth] = useState("");
+  const [periodTextOpen, setPeriodTextOpen] = useState(false);
+  const [extrasOpen, setExtrasOpen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
-    if (experience) {
-      const preset = titleOptions.includes(experience.title) ? experience.title : "Other";
-      setFormData({
-        title: experience.title || "",
-        company: experience.company || "",
-        location: experience.location || "",
-        period: experience.period || "",
-        description: experience.description || "",
-        company_logo_url: experience.company_logo_url || "",
-        is_current: experience.is_current || false,
-        display_order: experience.display_order || 0,
-      });
-      setTitlePreset(preset);
-      setTitleCustom(preset === "Other" ? experience.title || "" : "");
-    }
+    if (!experience) return;
+    setFormData({
+      ...experience,
+      employment_type: experience.employment_type ?? null,
+      workplace_type: experience.workplace_type ?? null,
+      skills: experience.skills ?? null,
+      link_url: experience.link_url ?? null,
+    });
+    setSkills(splitSkills(experience.skills));
+    const months = monthsFromPeriod(experience.period || "");
+    setStartMonth(months.start);
+    setEndMonth(experience.is_current ? "" : months.end);
+    // Text that was never written as "Mon YYYY - Mon YYYY" needs a look.
+    setPeriodTextOpen(!months.start);
+    setExtrasOpen(Boolean(experience.skills || experience.link_url || experience.company_logo_url));
   }, [experience]);
 
-  const clearError = (field: string) => {
+  const clearError = (field: string) =>
     setFieldErrors((prev) => {
       if (!prev[field]) return prev;
       const next = { ...prev };
       delete next[field];
       return next;
     });
-  };
 
-  const formatMonthLabel = (value: string) => {
-    if (!value) return "";
-    const [year, month] = value.split("-").map(Number);
-    if (!year || !month) return "";
-    return new Date(year, month - 1).toLocaleString("en-US", { month: "short", year: "numeric" });
+  const patch = (changes: Partial<ExperienceBase>, cleared: string[] = []) => {
+    setDirty(true);
+    setFormData((prev) => ({ ...prev, ...changes }));
+    cleared.forEach(clearError);
   };
 
   const buildPeriod = (start: string, end: string, isCurrent: boolean) => {
-    const startLabel = formatMonthLabel(start);
+    const startLabel = monthLabel(start);
     if (!startLabel) return "";
     if (isCurrent) return `${startLabel} - Present`;
-    const endLabel = formatMonthLabel(end);
+    const endLabel = monthLabel(end);
     return endLabel ? `${startLabel} - ${endLabel}` : startLabel;
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { id, value, type } = e.target;
-    setDirty(true);
-    setFormData((prev) => ({
-      ...prev,
-      [id]: type === "number" ? Number(value) : value,
-    }));
-    clearError(id);
+  /** The displayed text follows the month pickers unless it is edited by hand. */
+  const syncPeriod = (start: string, end: string, isCurrent: boolean, current: ExperienceBase) => {
+    const next = buildPeriod(start, end, isCurrent);
+    return next ? { ...current, period: next } : current;
   };
 
-  const handleCheckboxChange = (checked: boolean) => {
-    setDirty(true);
-    const nextPeriod = buildPeriod(startMonth, endMonth, checked);
-    setFormData((prev) => ({
-      ...prev,
-      is_current: checked,
-      period: nextPeriod || prev.period,
-    }));
-    clearError("period");
-  };
-
-  const handleTitlePresetChange = (value: string) => {
-    setDirty(true);
-    setTitlePreset(value);
-    if (value !== "Other") {
-      setFormData((prev) => ({ ...prev, title: value }));
-      setTitleCustom("");
-      clearError("title");
-      clearError("title_custom");
-    } else {
-      setFormData((prev) => ({ ...prev, title: titleCustom }));
-      clearError("title");
-    }
-  };
-
-  const handleTitleCustomChange = (value: string) => {
-    setDirty(true);
-    setTitleCustom(value);
-    setFormData((prev) => ({ ...prev, title: value }));
-    clearError("title_custom");
-  };
-
-  const handleStartMonthChange = (value: string) => {
-    setDirty(true);
+  const onStartMonth = (value: string) => {
     setStartMonth(value);
-    const periodValue = buildPeriod(value, endMonth, formData.is_current);
-    if (periodValue) {
-      setFormData((prev) => ({ ...prev, period: periodValue }));
-      clearError("period");
-    }
-  };
-
-  const handleEndMonthChange = (value: string) => {
+    setFormData((prev) => syncPeriod(value, endMonth, prev.is_current, prev));
     setDirty(true);
-    setEndMonth(value);
-    const periodValue = buildPeriod(startMonth, value, formData.is_current);
-    if (periodValue) {
-      setFormData((prev) => ({ ...prev, period: periodValue }));
-      clearError("period");
-    }
+    clearError("start_month");
   };
 
-  const getMissingRequiredFields = () => {
-    const missing: string[] = [];
-    if (titlePreset === "Other") {
-      if (!titleCustom.trim()) missing.push("title_custom");
-    } else if (!formData.title.trim()) {
-      missing.push("title");
-    }
-    if (!formData.company.trim()) missing.push("company");
-    if (!formData.location.trim()) missing.push("location");
-    if (!formData.period.trim()) missing.push("period");
-    if (!formData.description.trim()) missing.push("description");
-    return missing;
+  const onEndMonth = (value: string) => {
+    setEndMonth(value);
+    setFormData((prev) => syncPeriod(startMonth, value, prev.is_current, prev));
+    setDirty(true);
+    clearError("start_month");
   };
+
+  const onCurrent = (checked: boolean) => {
+    setFormData((prev) => syncPeriod(startMonth, endMonth, checked, { ...prev, is_current: checked }));
+    setDirty(true);
+    clearError("start_month");
+  };
+
+  const onWorkplace = (value: string) =>
+    patch({ workplace_type: formData.workplace_type === value ? null : value });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSaving) return;
 
-    const missing = getMissingRequiredFields();
+    const errors: Record<string, string> = {};
+    if (!formData.title.trim()) errors.title = "Job title is required.";
+    if (!formData.company.trim()) errors.company = "Company is required.";
+    if (!formData.location.trim()) errors.location = "Location is required.";
+    if (!formData.period.trim()) {
+      errors[periodTextOpen ? "period" : "start_month"] = periodTextOpen
+        ? "Write the text to show, or pick the months."
+        : "Pick a start month, or write the displayed text.";
+    }
+    if (!formData.description.trim()) errors.description = "Description is required.";
+    if (formData.link_url && !/^https?:\/\/.+\..+/i.test(formData.link_url.trim())) {
+      errors.link_url = "Enter a full link starting with https://";
+    }
+
+    const missing = Object.keys(errors);
     if (missing.length > 0) {
-      setFieldErrors(
-        missing.reduce<Record<string, string>>((acc, field) => {
-          acc[field] = `${requiredFieldLabels[field] ?? field} is required.`;
-          return acc;
-        }, {})
-      );
+      setFieldErrors(errors);
+      if (missing[0] === "link_url") setExtrasOpen(true);
       toast({
         title: `${missing.length} ${missing.length === 1 ? "field needs" : "fields need"} attention`,
-        description: `Please complete: ${missing.map((field) => requiredFieldLabels[field] ?? field).join(", ")}.`,
+        description: `Please complete: ${missing.map((field) => fieldLabels[field] ?? field).join(", ")}.`,
         variant: "error",
       });
       requestAnimationFrame(() => {
@@ -210,7 +237,7 @@ const ExperienceForm: React.FC<ExperienceFormProps> = ({ experience, onSave, onC
     setFieldErrors({});
     setIsSaving(true);
     try {
-      await onSave(formData);
+      await onSave({ ...formData, skills: skills.length ? skills.join(", ") : null });
     } finally {
       setIsSaving(false);
     }
@@ -231,7 +258,7 @@ const ExperienceForm: React.FC<ExperienceFormProps> = ({ experience, onSave, onC
   return (
     <AdminModal
       title={experience ? "Edit experience" : "Add experience"}
-      description="Entries appear on the experience timeline in the order set on the list page."
+      description="Only the role, the company, where, when and what you did are needed. The rest is optional."
       onClose={onCancel}
       size="lg"
       dirty={dirty && !isSaving}
@@ -264,47 +291,30 @@ const ExperienceForm: React.FC<ExperienceFormProps> = ({ experience, onSave, onC
       }
     >
       <form id="experience-form" onSubmit={handleSubmit} noValidate className="space-y-8">
-        <FormSection id="experience-basics" title="Basics">
+        <FormSection id="experience-role" title="Role">
           <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
-            <AdminField
-              id="title"
-              label="Role title"
-              required
-              error={titlePreset === "Other" ? undefined : fieldErrors.title}
-              hint="Pick a common title, or choose Other to write your own."
-            >
+            <AdminField id="title" label="Job title" required error={fieldErrors.title} full>
               {({ id, describedBy, invalid }) => (
-                <select
-                  id={id}
-                  aria-describedby={describedBy}
-                  aria-invalid={invalid}
-                  value={titlePreset || "Other"}
-                  onChange={(e) => handleTitlePresetChange(e.target.value)}
-                  className={cn(selectClass, invalid && invalidClass)}
-                >
-                  {titleOptions.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </AdminField>
-            {titlePreset === "Other" && (
-              <AdminField id="title_custom" label="Custom title" required error={fieldErrors.title_custom} full>
-                {({ id, describedBy, invalid }) => (
+                <>
                   <input
                     id={id}
+                    list="experience-title-options"
                     aria-describedby={describedBy}
                     aria-invalid={invalid}
-                    value={titleCustom}
-                    onChange={(e) => handleTitleCustomChange(e.target.value)}
+                    value={formData.title}
+                    onChange={(e) => patch({ title: e.target.value }, ["title"])}
                     placeholder="e.g., Senior Backend Engineer"
+                    autoComplete="off"
                     className={cn(inputClass, invalid && invalidClass)}
                   />
-                )}
-              </AdminField>
-            )}
+                  <datalist id="experience-title-options">
+                    {titleSuggestions.map((option) => (
+                      <option key={option} value={option} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </AdminField>
             <AdminField id="company" label="Company" required error={fieldErrors.company}>
               {({ id, describedBy, invalid }) => (
                 <input
@@ -312,10 +322,33 @@ const ExperienceForm: React.FC<ExperienceFormProps> = ({ experience, onSave, onC
                   aria-describedby={describedBy}
                   aria-invalid={invalid}
                   value={formData.company}
-                  onChange={handleChange}
-                  placeholder="e.g., Stripe"
+                  onChange={(e) => patch({ company: e.target.value }, ["company"])}
+                  placeholder="e.g., Sumbu Labs"
                   className={cn(inputClass, invalid && invalidClass)}
                 />
+              )}
+            </AdminField>
+            <AdminField
+              id="employment_type"
+              label="Employment type"
+              optional
+              hint="How you were engaged, as LinkedIn lists it."
+            >
+              {({ id, describedBy }) => (
+                <select
+                  id={id}
+                  aria-describedby={describedBy}
+                  value={formData.employment_type ?? ""}
+                  onChange={(e) => patch({ employment_type: e.target.value || null })}
+                  className={selectClass}
+                >
+                  <option value="">Select</option>
+                  {employmentTypes.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
               )}
             </AdminField>
             <AdminField id="location" label="Location" required error={fieldErrors.location}>
@@ -325,18 +358,48 @@ const ExperienceForm: React.FC<ExperienceFormProps> = ({ experience, onSave, onC
                   aria-describedby={describedBy}
                   aria-invalid={invalid}
                   value={formData.location}
-                  onChange={handleChange}
-                  placeholder="e.g., Remote, Jakarta"
+                  onChange={(e) => patch({ location: e.target.value }, ["location"])}
+                  placeholder="e.g., Yogyakarta, Indonesia"
                   className={cn(inputClass, invalid && invalidClass)}
                 />
               )}
             </AdminField>
           </div>
+
+          <AdminField id="workplace_type" label="Workplace" optional className="mt-4">
+            {({ id }) => (
+              <div role="radiogroup" id={id} aria-label="Workplace" className="inline-flex rounded-lg border border-slate-200 bg-white p-1">
+                {workplaceTypes.map((option) => {
+                  const active = formData.workplace_type === option;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => onWorkplace(option)}
+                      className={cn(
+                        "rounded-md px-4 py-1.5 text-sm font-medium transition",
+                        active ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      )}
+                    >
+                      {option}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </AdminField>
         </FormSection>
 
-        <FormSection id="experience-period" title="Period">
+        <FormSection id="experience-period" title="Dates">
           <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
-            <AdminField id="start_month" label="Start month" optional>
+            <AdminField
+              id="start_month"
+              label="Start month"
+              required={!periodTextOpen}
+              error={fieldErrors.start_month}
+            >
               {({ id, describedBy, invalid }) => (
                 <input
                   id={id}
@@ -344,7 +407,7 @@ const ExperienceForm: React.FC<ExperienceFormProps> = ({ experience, onSave, onC
                   aria-invalid={invalid}
                   type="month"
                   value={startMonth}
-                  onChange={(e) => handleStartMonthChange(e.target.value)}
+                  onChange={(e) => onStartMonth(e.target.value)}
                   className={cn(inputClass, invalid && invalidClass)}
                 />
               )}
@@ -353,7 +416,7 @@ const ExperienceForm: React.FC<ExperienceFormProps> = ({ experience, onSave, onC
               id="end_month"
               label="End month"
               optional
-              hint={formData.is_current ? "Hidden while this entry is marked as current." : undefined}
+              hint={formData.is_current ? "Left open while this is your current role." : undefined}
             >
               {({ id, describedBy, invalid }) => (
                 <input
@@ -362,79 +425,150 @@ const ExperienceForm: React.FC<ExperienceFormProps> = ({ experience, onSave, onC
                   aria-invalid={invalid}
                   type="month"
                   value={endMonth}
-                  onChange={(e) => handleEndMonthChange(e.target.value)}
+                  min={startMonth || undefined}
+                  onChange={(e) => onEndMonth(e.target.value)}
                   disabled={formData.is_current}
                   className={cn(inputClass, invalid && invalidClass)}
                 />
               )}
             </AdminField>
           </div>
-          <div className="mt-4 space-y-4">
-            <AdminField
-              id="period"
-              label="Period"
-              required
-              error={fieldErrors.period}
-              hint="Shown on the timeline. Pick the months above and this fills in automatically."
-              full
-            >
-              {({ id, describedBy, invalid }) => (
-                <input
-                  id={id}
-                  aria-describedby={describedBy}
-                  aria-invalid={invalid}
-                  value={formData.period}
-                  onChange={handleChange}
-                  placeholder="e.g., Jan 2022 - Present"
-                  className={cn(inputClass, invalid && invalidClass)}
-                />
-              )}
-            </AdminField>
+
+          <div className="mt-4 space-y-3">
             <ToggleRow
-              label="Current role"
-              description="Marks this entry as ongoing and disables the end month."
+              label="I currently work here"
+              description="Shows the role as ongoing and leaves the end month open."
               checked={formData.is_current}
-              onChange={handleCheckboxChange}
+              onChange={onCurrent}
             />
+            {periodTextOpen ? (
+              <AdminField
+                id="period"
+                label="Displayed text"
+                required
+                error={fieldErrors.period}
+                hint="Written by hand for this entry. Pick both months above to fill it in automatically."
+              >
+                {({ id, describedBy, invalid }) => (
+                  <input
+                    id={id}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    value={formData.period}
+                    onChange={(e) => patch({ period: e.target.value }, ["period"])}
+                    placeholder="e.g., Jan 2022 - Present"
+                    className={cn(inputClass, invalid && invalidClass)}
+                  />
+                )}
+              </AdminField>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPeriodTextOpen(true)}
+                className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 transition hover:text-slate-900"
+              >
+                Shown as: {formData.period}
+                <span className="underline underline-offset-4">Edit text</span>
+              </button>
+            )}
           </div>
         </FormSection>
 
-        <FormSection id="experience-details" title="Details">
-          <div className="space-y-4">
-            <AdminField id="description" label="Description" required error={fieldErrors.description} full>
-              {({ id, describedBy, invalid }) => (
-                <textarea
-                  id={id}
-                  aria-describedby={describedBy}
-                  aria-invalid={invalid}
-                  value={formData.description}
-                  onChange={handleChange}
-                  rows={4}
-                  placeholder="Summarize scope, impact, and achievements"
-                  className={cn(textareaClass, invalid && invalidClass)}
-                />
-              )}
-            </AdminField>
-            <AdminField id="company_logo_url" label="Company logo" optional full>
-              {({ id }) => (
-                <ImageMediaField
-                  id={id}
-                  label=""
-                  value={formData.company_logo_url || ""}
-                  onChange={(nextValue) => {
-                    setDirty(true);
-                    setFormData((prev) => ({ ...prev, company_logo_url: nextValue }));
-                  }}
-                  previewAlt="Company logo preview"
-                  uploadFolder="experience/logos"
-                  previewWidth={48}
-                  previewHeight={48}
-                  previewImageClassName="h-12 w-12 rounded-md object-contain bg-white"
-                  previewHint="Shown next to the entry on the timeline."
-                />
-              )}
-            </AdminField>
-          </div>
+        <FormSection id="experience-details" title="What you did">
+          <AdminField
+            id="description"
+            label="Description"
+            required
+            error={fieldErrors.description}
+            trailing={<span className="text-xs tabular-nums text-slate-400">{formData.description.length}/10000</span>}
+            full
+          >
+            {({ id, describedBy, invalid }) => (
+              <textarea
+                id={id}
+                aria-describedby={describedBy}
+                aria-invalid={invalid}
+                value={formData.description}
+                onChange={(e) => patch({ description: e.target.value }, ["description"])}
+                rows={6}
+                placeholder={"What you owned, what you built, what came of it\nOne point per line becomes a bullet on the site"}
+                className={cn(textareaClass, invalid && invalidClass)}
+              />
+            )}
+          </AdminField>
+        </FormSection>
+
+        <FormSection id="experience-extras" title="More detail" description="Optional. Anything you add here shows on the role's detail view.">
+          <button
+            type="button"
+            aria-expanded={extrasOpen}
+            onClick={() => setExtrasOpen((open) => !open)}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 transition hover:text-slate-900"
+          >
+            <ChevronDown className={cn("h-4 w-4 transition-transform", extrasOpen && "rotate-180")} aria-hidden />
+            {extrasOpen ? "Hide these fields" : "Add skills, a link or a logo"}
+          </button>
+
+          {extrasOpen ? (
+            <div className="mt-4 space-y-4">
+              <AdminField
+                id="skills"
+                label="Skills"
+                optional
+                hint="Tools and methods you used here. Press Enter after each."
+              >
+                {({ id, describedBy }) => (
+                  <TagInput
+                    id={id}
+                    describedBy={describedBy}
+                    value={skills}
+                    suggestions={skillSuggestions}
+                    placeholder="e.g., Next.js"
+                    onChange={(next) => {
+                      setSkills(next);
+                      setDirty(true);
+                    }}
+                  />
+                )}
+              </AdminField>
+              <AdminField
+                id="link_url"
+                label="Link"
+                optional
+                error={fieldErrors.link_url}
+                hint="The product, a write-up, or the company page."
+              >
+                {({ id, describedBy, invalid }) => (
+                  <input
+                    id={id}
+                    type="url"
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    value={formData.link_url ?? ""}
+                    onChange={(e) => patch({ link_url: e.target.value || null }, ["link_url"])}
+                    placeholder="https://"
+                    className={cn(inputClass, invalid && invalidClass)}
+                  />
+                )}
+              </AdminField>
+              <AdminField id="company_logo_url" label="Company logo" optional full>
+                {({ id }) => (
+                  <ImageMediaField
+                    id={id}
+                    label=""
+                    value={formData.company_logo_url || ""}
+                    onChange={(nextValue) => patch({ company_logo_url: nextValue })}
+                    previewAlt="Company logo preview"
+                    uploadFolder="experience/logos"
+                    previewWidth={48}
+                    previewHeight={48}
+                    previewImageClassName="h-12 w-12 rounded-md object-contain bg-white"
+                    previewHint="Shown next to the entry on the timeline."
+                  />
+                )}
+              </AdminField>
+            </div>
+          ) : null}
         </FormSection>
       </form>
     </AdminModal>

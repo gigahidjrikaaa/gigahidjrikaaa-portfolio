@@ -8,6 +8,7 @@ import { ChevronRight } from 'lucide-react';
 import { apiService, ExperienceResponse } from '@/services/api';
 import { useApiData } from '@/hooks/useApiData';
 import ExperienceModal from './ExperienceModal';
+import { roleMeta } from '@/lib/experienceMeta';
 
 // Pull a plain-text preview from markdown-ish description string
 function descriptionPreview(raw: string, maxLen = 160): string {
@@ -182,6 +183,7 @@ const Experience = () => {
                         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-500 tabular-nums">
                           <span>{normalizePeriod(item.period)}</span>
                           {item.location ? <span>{item.location}</span> : null}
+                          {roleMeta(item) ? <span>{roleMeta(item)}</span> : null}
                         </div>
 
                         {item.description ? (

@@ -83,6 +83,10 @@ class ExperienceBase(BaseModel):
     description: str = Field(..., min_length=1, max_length=10000)
     company_logo_url: Optional[str] = Field(None, max_length=1000)
     is_current: bool = False
+    employment_type: Optional[str] = Field(None, max_length=40)
+    workplace_type: Optional[str] = Field(None, max_length=20)
+    skills: Optional[str] = Field(None, max_length=1000)
+    link_url: Optional[str] = Field(None, max_length=1000)
     display_order: int = 0
 
 class ExperienceCreate(ExperienceBase):
@@ -96,6 +100,10 @@ class ExperienceUpdate(BaseModel):
     description: Optional[str] = Field(None, min_length=1, max_length=10000)
     company_logo_url: Optional[str] = Field(None, max_length=1000)
     is_current: Optional[bool] = None
+    employment_type: Optional[str] = Field(None, max_length=40)
+    workplace_type: Optional[str] = Field(None, max_length=20)
+    skills: Optional[str] = Field(None, max_length=1000)
+    link_url: Optional[str] = Field(None, max_length=1000)
     display_order: Optional[int] = None
 
 class ExperienceResponse(ExperienceBase):

@@ -54,6 +54,14 @@ export interface ExperienceBase {
   description: string;
   company_logo_url?: string;
   is_current: boolean;
+  /** e.g. "Full-time", "Contract", "Internship". */
+  employment_type?: string | null;
+  /** "On-site", "Hybrid" or "Remote". */
+  workplace_type?: string | null;
+  /** Comma separated. */
+  skills?: string | null;
+  /** A company page, product or write-up for this role. */
+  link_url?: string | null;
   display_order: number;
 }
 

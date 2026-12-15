@@ -7,6 +7,7 @@ import Image from 'next/image';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import type { ExperienceResponse } from '@/services/api';
+import { roleMeta, skillList } from '@/lib/experienceMeta';
 
 type ExperienceModalProps = {
   open: boolean;
@@ -85,6 +86,7 @@ const ExperienceModal: React.FC<ExperienceModalProps> = ({ open, onClose, experi
   if (!mounted) return null;
 
   const descriptionLines = descriptionLinesOf(experience.description);
+  const skills = skillList(experience.skills);
 
   return createPortal(
     <AnimatePresence>
@@ -148,6 +150,7 @@ const ExperienceModal: React.FC<ExperienceModalProps> = ({ open, onClose, experi
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-500 tabular-nums">
                     <span>{normalizePeriod(experience.period)}</span>
                     {experience.location ? <span>{experience.location}</span> : null}
+                    {roleMeta(experience) ? <span>{roleMeta(experience)}</span> : null}
                   </div>
                 </div>
               </div>
@@ -170,13 +173,36 @@ const ExperienceModal: React.FC<ExperienceModalProps> = ({ open, onClose, experi
               ) : (
                 <p className="mt-3 text-sm text-zinc-500">No details were added for this role yet.</p>
               )}
+
+              {skills.length ? (
+                <>
+                  <h3 className="mt-8 text-sm font-semibold text-zinc-900">Skills</h3>
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    {skills.map((skill) => (
+                      <li key={skill} className="rounded-full bg-zinc-100 px-3 py-1 text-sm text-zinc-700">
+                        {skill}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
             </div>
 
             {/* Footer */}
-            <div className="border-t border-zinc-100 px-6 py-4 sm:px-8">
+            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-zinc-100 px-6 py-4 sm:px-8">
+              {experience.link_url ? (
+                <a
+                  href={experience.link_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-zinc-200 bg-white px-5 py-2.5 text-sm font-medium text-zinc-900 transition-colors hover:border-zinc-300"
+                >
+                  View link
+                </a>
+              ) : null}
               <button
                 onClick={onClose}
-                className="w-full rounded-lg bg-zinc-900 px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/20"
+                className="rounded-lg bg-zinc-900 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/20"
               >
                 Close
               </button>

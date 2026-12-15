@@ -76,7 +76,7 @@ def sanitize_experience_data(data: dict) -> dict:
     """Sanitize experience data to prevent XSS attacks."""
     sanitized = data.copy()
 
-    text_fields = ['title', 'company', 'location', 'period', 'description']
+    text_fields = ['title', 'company', 'location', 'period', 'description', 'employment_type', 'workplace_type', 'skills']
 
     for field in text_fields:
         if field in sanitized and sanitized[field]:

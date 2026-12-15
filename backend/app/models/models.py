@@ -103,6 +103,11 @@ class Experience(Base):
     description = Column(Text)
     company_logo_url = Column(String, nullable=True)
     is_current = Column(Boolean, default=False)
+    # Added 2026-12: how the work was done, kept loose (strings) on purpose.
+    employment_type = Column(String(40), nullable=True)
+    workplace_type = Column(String(20), nullable=True)
+    skills = Column(Text, nullable=True)  # comma separated
+    link_url = Column(String, nullable=True)
     display_order = Column(Integer, default=0)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
