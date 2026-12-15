@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, Newspaper, X } from "lucide-react";
+import { ArrowUpRight, X } from "lucide-react";
 import { apiService, PressMentionResponse } from "@/services/api";
 import { useApiData } from "@/hooks/useApiData";
+import { EASE_OUT } from "@/lib/motion";
+import { decodeEntities } from "@/lib/text";
 import PublicationMarquee, { getFaviconUrl } from "./PublicationMarquee";
 
 // ─── utils ────────────────────────────────────────────────────────────────────
@@ -24,204 +26,60 @@ function formatDate(dateStr: string): string {
   } catch { return dateStr; }
 }
 
-// ─── Social platform detection ────────────────────────────────────────────────
+// ─── Ledger row ───────────────────────────────────────────────────────────────
 
-type SocialPlatform = "twitter" | "instagram" | "facebook" | "linkedin";
-
-function detectPlatform(url?: string | null): SocialPlatform | null {
-  if (!url) return null;
-  if (/(?:twitter\.com|x\.com)/i.test(url)) return "twitter";
-  if (/instagram\.com/i.test(url)) return "instagram";
-  if (/(?:facebook\.com|fb\.com)/i.test(url)) return "facebook";
-  if (/linkedin\.com/i.test(url)) return "linkedin";
-  return null;
-}
-
-const PLATFORM_CONFIG: Record<
-  SocialPlatform,
-  { label: string; badge: string; bar: string; border: string }
-> = {
-  twitter:   { label: "X (Twitter)", badge: "bg-slate-900 text-white",  bar: "bg-slate-900",  border: "border-slate-300" },
-  instagram: { label: "Instagram",   badge: "bg-gradient-to-r from-purple-500 to-pink-500 text-white", bar: "bg-gradient-to-r from-purple-500 to-pink-500", border: "border-pink-300" },
-  facebook:  { label: "Facebook",    badge: "bg-blue-600 text-white",   bar: "bg-blue-600",   border: "border-blue-300" },
-  linkedin:  { label: "LinkedIn",    badge: "bg-sky-600 text-white",    bar: "bg-sky-600",    border: "border-sky-300" },
-};
-
-// ─── Featured Card (horizontal layout) ───────────────────────────────────────
-
-function FeaturedCard({ mention }: { mention: PressMentionResponse }) {
+function MentionRow({ mention }: { mention: PressMentionResponse }) {
   const domain = mention.publication_url ? getDomain(mention.publication_url) : null;
   const favicon = getFaviconUrl(mention.publication_url);
-  const platform = detectPlatform(mention.publication_url);
-  const pCfg = platform ? PLATFORM_CONFIG[platform] : null;
+  const title = decodeEntities(mention.title);
 
   return (
-    <motion.a
+    <a
       href={mention.publication_url || "#"}
       target={mention.publication_url ? "_blank" : undefined}
       rel="noopener noreferrer"
-      initial={{ opacity: 0, y: 32 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-      whileHover={{ y: -6 }}
-      className={`group relative flex flex-col overflow-hidden rounded-3xl border bg-white shadow-sm transition-shadow duration-300 hover:shadow-xl sm:flex-row ${pCfg ? pCfg.border : "border-slate-200"}`}
+      className="group block py-8"
     >
-      {/* Left: image or colored panel */}
-      {mention.image_url ? (
-        <div className="relative h-60 w-full shrink-0 overflow-hidden sm:h-auto sm:w-72 lg:w-96">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+      {/* Outlet + date */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-500">
+        {favicon ? (
+          // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={mention.image_url}
-            alt={mention.title}
-            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+            src={favicon}
+            alt=""
+            className="h-4 w-4 rounded-sm"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent sm:bg-gradient-to-r" />
-        </div>
-      ) : (
-        <div className={`hidden h-auto w-20 shrink-0 items-center justify-center sm:flex ${pCfg ? pCfg.bar : "bg-slate-100"}`}>
-          <Newspaper className="h-8 w-8 text-white/50" />
-        </div>
-      )}
-
-      {/* Right: content */}
-      <div className="flex flex-1 flex-col justify-between p-7 lg:p-8">
-        <div>
-          {/* Badges */}
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-zinc-900 px-3 py-1 text-xs font-bold text-white">
-              Featured
-            </span>
-            {pCfg && (
-              <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${pCfg.badge}`}>
-                {pCfg.label}
-              </span>
-            )}
-          </div>
-
-          {/* Publication + date */}
-          <div className="mb-3 flex items-center gap-2">
-            {favicon && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={favicon} alt="" className="h-4 w-4 rounded-sm" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
-            )}
-            <span className="text-sm font-semibold text-slate-500">{mention.publication || domain}</span>
-            {mention.publication_date && (
-              <>
-                <span className="text-slate-300">·</span>
-                <span className="text-sm text-slate-400">{formatDate(mention.publication_date)}</span>
-              </>
-            )}
-          </div>
-
-          {/* Title */}
-          <h3 className="text-xl font-bold leading-snug text-zinc-900 group-hover:text-slate-700 sm:text-2xl">
-            {mention.title}
-          </h3>
-
-          {/* Social username */}
-          {mention.social_username && (
-            <p className="mt-1.5 text-sm font-medium text-slate-400">{mention.social_username}</p>
-          )}
-
-          {/* Excerpt */}
-          {mention.excerpt && (
-            <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-500">{mention.excerpt}</p>
-          )}
-        </div>
-
-        {/* CTA */}
-        <div className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-slate-800 transition-colors group-hover:text-zinc-800">
-          <span>Read the full story</span>
-          <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-        </div>
+        ) : null}
+        <span className="font-medium text-zinc-500">
+          {decodeEntities(mention.publication) || domain || "Press"}
+        </span>
+        {mention.publication_date ? (
+          <span className="tabular-nums">{formatDate(mention.publication_date)}</span>
+        ) : null}
+        {mention.social_username ? (
+          <span>{decodeEntities(mention.social_username)}</span>
+        ) : null}
       </div>
-    </motion.a>
-  );
-}
 
-// ─── Regular Card ─────────────────────────────────────────────────────────────
+      {/* Title */}
+      <h3 className="mt-2 max-w-3xl text-xl md:text-2xl font-semibold tracking-tight text-zinc-900">
+        {title}
+      </h3>
 
-function MentionCard({ mention, index }: { mention: PressMentionResponse; index: number }) {
-  const domain = mention.publication_url ? getDomain(mention.publication_url) : null;
-  const favicon = getFaviconUrl(mention.publication_url);
-  const platform = detectPlatform(mention.publication_url);
-  const pCfg = platform ? PLATFORM_CONFIG[platform] : null;
+      {/* Excerpt: clamped so the ledger stays scannable; the full text is on the article. */}
+      {mention.excerpt ? (
+        <p className="mt-2 line-clamp-3 max-w-prose text-sm leading-relaxed text-zinc-600">
+          {decodeEntities(mention.excerpt)}
+        </p>
+      ) : null}
 
-  return (
-    <motion.a
-      href={mention.publication_url || "#"}
-      target={mention.publication_url ? "_blank" : undefined}
-      rel="noopener noreferrer"
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: index * 0.06 }}
-      whileHover={{ y: -5 }}
-      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-all duration-300 hover:shadow-lg ${pCfg ? pCfg.border : "border-slate-200"}`}
-    >
-      {/* Platform accent bar */}
-      {pCfg && <div className={`h-1 w-full ${pCfg.bar}`} />}
-
-      {/* Cover image */}
-      {mention.image_url && (
-        <div className="relative h-44 shrink-0 overflow-hidden bg-slate-100">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={mention.image_url}
-            alt={mention.title}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-          />
-        </div>
-      )}
-
-      {/* Content */}
-      <div className="flex flex-1 flex-col p-5">
-        {/* Publication + date */}
-        <div className="mb-3 flex items-center gap-1.5">
-          {favicon && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={favicon}
-              alt=""
-              className="h-4 w-4 shrink-0 rounded-sm"
-              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-            />
-          )}
-          <span className="truncate text-xs font-semibold text-slate-500">
-            {mention.publication || domain || "Press"}
-          </span>
-          {mention.publication_date && (
-            <span className="ml-auto shrink-0 text-xs text-slate-400">
-              {formatDate(mention.publication_date)}
-            </span>
-          )}
-        </div>
-
-        {/* Title */}
-        <h3 className="flex-1 text-sm font-bold leading-snug text-zinc-900 line-clamp-3 group-hover:text-slate-700">
-          {mention.title}
-        </h3>
-
-        {/* Social username */}
-        {mention.social_username && (
-          <span className="mt-1.5 text-xs font-medium text-slate-400">{mention.social_username}</span>
-        )}
-
-        {/* Excerpt — only when no cover image */}
-        {!mention.image_url && mention.excerpt && (
-          <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-500">{mention.excerpt}</p>
-        )}
-
-        {/* Footer */}
-        <div className="mt-4 flex items-center gap-1 text-xs font-bold text-slate-800 transition-colors group-hover:text-zinc-800">
-          <span>{domain || "Read article"}</span>
-          <ArrowUpRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-        </div>
-      </div>
-    </motion.a>
+      {/* Link hint */}
+      <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-zinc-400 transition-colors group-hover:text-zinc-700">
+        Read the article
+        <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />
+      </span>
+    </a>
   );
 }
 
@@ -230,18 +88,16 @@ function MentionCard({ mention, index }: { mention: PressMentionResponse; index:
 function ModalMentionRow({ mention }: { mention: PressMentionResponse }) {
   const domain = mention.publication_url ? getDomain(mention.publication_url) : null;
   const favicon = getFaviconUrl(mention.publication_url);
-  const platform = detectPlatform(mention.publication_url);
-  const pCfg = platform ? PLATFORM_CONFIG[platform] : null;
 
   return (
     <a
       href={mention.publication_url || "#"}
       target={mention.publication_url ? "_blank" : undefined}
       rel="noopener noreferrer"
-      className="group flex items-start gap-4 rounded-xl border border-slate-100 bg-white p-4 transition-all duration-200 hover:border-zinc-200 hover:bg-zinc-50/40 hover:shadow-sm"
+      className="group flex items-start gap-4 rounded-lg p-4 transition-colors hover:bg-zinc-50"
     >
-      {/* Favicon / platform colour dot */}
-      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
+      {/* Favicon */}
+      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50">
         {favicon ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -250,37 +106,23 @@ function ModalMentionRow({ mention }: { mention: PressMentionResponse }) {
             className="h-5 w-5 rounded-sm"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
           />
-        ) : (
-          <Newspaper className="h-4 w-4 text-slate-400" />
-        )}
+        ) : null}
       </div>
 
       {/* Text */}
       <div className="min-w-0 flex-1">
-        <div className="mb-0.5 flex flex-wrap items-center gap-2">
-          {mention.is_featured && (
-            <span className="inline-flex items-center rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-bold text-white">Featured</span>
-          )}
-          {pCfg && (
-            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${pCfg.badge}`}>{pCfg.label}</span>
-          )}
-        </div>
-        <p className="truncate text-sm font-semibold text-zinc-900 group-hover:text-zinc-900">
-          {mention.title}
+        <p className="text-sm font-semibold text-zinc-900">
+          {decodeEntities(mention.title)}
         </p>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
-          <span className="font-medium text-slate-500">{mention.publication || domain || "Press"}</span>
-          {mention.publication_date && (
-            <><span>·</span><span>{formatDate(mention.publication_date)}</span></>
-          )}
-          {mention.social_username && (
-            <><span>·</span><span className="text-slate-400">{mention.social_username}</span></>
-          )}
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
+          <span>{decodeEntities(mention.publication) || domain || "Press"}</span>
+          {mention.publication_date ? (
+            <span className="tabular-nums">{formatDate(mention.publication_date)}</span>
+          ) : null}
         </div>
       </div>
 
-      {/* Arrow */}
-      <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-slate-300 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-zinc-600" />
+      <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-zinc-400 transition-colors group-hover:text-zinc-700" aria-hidden />
     </a>
   );
 }
@@ -324,33 +166,35 @@ function AllMentionsModal({
       onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 24 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 24 }}
-        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 24 }}
+        transition={{ duration: 0.3, ease: EASE_OUT }}
+        className="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-6 py-4">
           <div>
-            <h2 className="text-lg font-bold text-zinc-900">All Media Coverage</h2>
-            <p className="text-xs text-slate-400">{mentions.length} article{mentions.length !== 1 ? "s" : ""}</p>
+            <h2 className="text-lg font-semibold text-zinc-900">All media coverage</h2>
+            <p className="text-xs text-zinc-500">
+              {mentions.length} article{mentions.length !== 1 ? "s" : ""}
+            </p>
           </div>
           <button
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-400 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-700"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200 text-zinc-500 transition-colors hover:bg-zinc-50 hover:text-zinc-900"
             aria-label="Close modal"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
 
         {/* Scrollable list */}
-        <div className="flex-1 overflow-y-auto px-6 py-4">
+        <div className="flex-1 overflow-y-auto px-4 py-4">
           {featured.length > 0 && (
             <div className="mb-5">
-              <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Featured</p>
-              <div className="flex flex-col gap-2">
+              <p className="mb-2 px-4 text-sm font-medium text-zinc-500">Featured</p>
+              <div className="flex flex-col">
                 {featured.map((m) => (
                   <ModalMentionRow key={m.id} mention={m} />
                 ))}
@@ -360,9 +204,9 @@ function AllMentionsModal({
           {regular.length > 0 && (
             <div>
               {featured.length > 0 && (
-                <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">All Articles</p>
+                <p className="mb-2 px-4 text-sm font-medium text-zinc-500">All articles</p>
               )}
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col">
                 {regular.map((m) => (
                   <ModalMentionRow key={m.id} mention={m} />
                 ))}
@@ -372,10 +216,10 @@ function AllMentionsModal({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 border-t border-slate-100 px-6 py-3 text-center">
+        <div className="shrink-0 border-t border-zinc-200 px-6 py-3 text-center">
           <button
             onClick={onClose}
-            className="text-sm font-semibold text-slate-400 transition-colors hover:text-slate-700"
+            className="text-sm font-medium text-zinc-500 transition-colors hover:text-zinc-900"
           >
             Close
           </button>
@@ -398,29 +242,26 @@ const PressMentions = () => {
 
   if (loading || mentions.length === 0) return null;
 
-  const featured    = mentions.filter((m) => m.is_featured);
-  const regular     = mentions.filter((m) => !m.is_featured);
-  const hasMore     = regular.length > REGULAR_PREVIEW;
-  const visibleGrid = regular.slice(0, REGULAR_PREVIEW);
+  const featured = mentions.filter((m) => m.is_featured);
+  const regular = mentions.filter((m) => !m.is_featured);
+  const hasMore = regular.length > REGULAR_PREVIEW;
+  const visibleRegular = regular.slice(0, REGULAR_PREVIEW);
 
   return (
-    <section id="press" className="relative overflow-hidden bg-zinc-50 py-24 md:py-32">
-      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="press" className="bg-zinc-50 py-24 md:py-32">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
-          initial={{ opacity: 0, y: 24 }}
+          initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.5, ease: EASE_OUT }}
           className="mb-12 max-w-2xl"
         >
-          <span className="text-xs font-semibold uppercase tracking-[0.25em] text-zinc-500">
-            Press &amp; Media
-          </span>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-zinc-900 sm:text-4xl lg:text-5xl">
-            Featured in
+          <h2 className="text-3xl md:text-5xl font-semibold tracking-tight text-zinc-900">
+            Press mentions
           </h2>
-          <p className="mt-4 text-zinc-600 leading-relaxed">
+          <p className="mt-4 max-w-[60ch] text-zinc-600 leading-relaxed">
             Articles, interviews, and features across press and social media.
           </p>
         </motion.div>
@@ -428,46 +269,34 @@ const PressMentions = () => {
         {/* Scrolling publication marquee */}
         <PublicationMarquee mentions={mentions} />
 
-        {/* Featured mentions — horizontal layout */}
-        {featured.length > 0 && (
-          <div className="mt-10 flex flex-col gap-6">
-            {featured.map((m) => (
-              <FeaturedCard key={m.id} mention={m} />
-            ))}
-          </div>
-        )}
+        {/* Ledger: featured first, then the latest regular mentions */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5, ease: EASE_OUT }}
+          className="mt-8 divide-y divide-zinc-200 border-t border-zinc-200"
+        >
+          {featured.map((m) => (
+            <MentionRow key={m.id} mention={m} />
+          ))}
+          {visibleRegular.map((m) => (
+            <MentionRow key={m.id} mention={m} />
+          ))}
+        </motion.div>
 
-        {/* Regular card grid */}
-        {regular.length > 0 && (
-          <div className={featured.length > 0 ? "mt-8" : "mt-10"}>
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleGrid.map((m, i) => (
-                <MentionCard key={m.id} mention={m} index={i} />
-              ))}
-            </div>
-
-            {/* Show more button */}
-            {hasMore && (
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                className="mt-8 flex justify-center"
-              >
-                <button
-                  onClick={() => setModalOpen(true)}
-                  className="group inline-flex items-center gap-2.5 rounded-full border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:border-zinc-400 hover:bg-zinc-50 hover:text-zinc-900 hover:shadow-md"
-                >
-                  <span>Show all {mentions.length} articles</span>
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-500 transition-colors group-hover:bg-zinc-200 group-hover:text-zinc-900">
-                    +{mentions.length - REGULAR_PREVIEW}
-                  </span>
-                </button>
-              </motion.div>
-            )}
+        {/* Show more button */}
+        {hasMore ? (
+          <div className="mt-8 flex justify-center">
+            <button
+              onClick={() => setModalOpen(true)}
+              className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-5 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:border-zinc-400 hover:bg-zinc-50 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/20"
+            >
+              Show all {mentions.length} articles
+              <ArrowUpRight className="h-4 w-4" aria-hidden />
+            </button>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* All mentions modal */}
@@ -481,4 +310,3 @@ const PressMentions = () => {
 };
 
 export default PressMentions;
-

@@ -7,6 +7,7 @@ import About from '@/components/About';
 import Highlights from '@/components/Highlights';
 import Experience from '@/components/Experience';
 import Education from '@/components/Education';
+import CredentialStrip from '@/components/CredentialStrip';
 import Skills from '@/components/Skills';
 import ArticlesPreview from '@/components/ArticlesPreview';
 import Projects from '@/components/Projects';
@@ -25,17 +26,22 @@ export const revalidate = 300;
 
 function KnowMoreBand() {
   return (
-    <section aria-label="More about Giga" className="border-y border-zinc-200 bg-white">
+    <section aria-label="Credentials" className="border-y border-zinc-200 bg-white">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <Link
-          href="/more"
+          href="/credentials"
           className="group flex flex-wrap items-center justify-between gap-4 py-8 md:py-10"
         >
-          <p className="max-w-xl text-lg font-medium tracking-tight text-zinc-900 md:text-xl">
-            Stories, press features, clients, GitHub activity, awards &amp; credentials.
-          </p>
+          <div className="max-w-xl">
+            <p className="text-lg font-semibold tracking-tight text-zinc-900 md:text-xl">
+              Credentials
+            </p>
+            <p className="mt-1 text-zinc-600">
+              Certificates, awards, press mentions and client work.
+            </p>
+          </div>
           <span className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-5 py-2.5 text-sm font-medium text-zinc-700 transition-colors group-hover:border-zinc-400 group-hover:text-zinc-900">
-            Explore the extras
+            See all credentials
             <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
           </span>
         </Link>
@@ -66,6 +72,8 @@ export default async function Home() {
       <About />
 
       <Education />
+
+      <CredentialStrip />
 
       <Experience />
 

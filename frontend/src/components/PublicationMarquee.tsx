@@ -30,7 +30,7 @@ export default function PublicationMarquee({ mentions }: { mentions: PressMentio
   return (
     <>
       <style>{`@keyframes pm-scroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}.pm-track:hover{animation-play-state:paused}`}</style>
-      <div className="relative overflow-hidden py-5 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:z-10 before:w-16 before:bg-gradient-to-r before:from-white before:to-transparent after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:z-10 after:w-16 after:bg-gradient-to-l after:from-white after:to-transparent">
+      <div className="relative overflow-hidden py-5 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:z-10 before:w-16 before:bg-gradient-to-r before:from-zinc-50 before:to-transparent after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:z-10 after:w-16 after:bg-gradient-to-l after:from-zinc-50 after:to-transparent">
         {/* Second half is an aria-hidden clone that completes the seamless
             loop; hover pauses the scroll so favicons can be read. */}
         <div
@@ -48,7 +48,7 @@ export default function PublicationMarquee({ mentions }: { mentions: PressMentio
                 return (
                   <div
                     key={`${isClone ? "clone-" : ""}${pub.name}`}
-                    className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-sm font-semibold text-slate-600 shadow-sm"
+                    className="inline-flex shrink-0 items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 py-1.5 text-sm font-semibold text-zinc-600"
                   >
                     {favicon && (
                       // eslint-disable-next-line @next/next/no-img-element

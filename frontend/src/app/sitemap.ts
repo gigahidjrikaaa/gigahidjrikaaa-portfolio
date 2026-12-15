@@ -49,7 +49,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: cfg.sitemap_home_priority,
     },
     {
-      url: `${SITE_URL}/more`,
+      url: `${SITE_URL}/credentials`,
       lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.6,

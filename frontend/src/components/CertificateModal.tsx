@@ -5,15 +5,14 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { X, BadgeCheck, Calendar, Hash, ArrowUpRight } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { CertificateResponse } from '@/services/api';
 import {
   deriveCredentialStatus,
-  getCertificateTypeBadgeClassName,
   getCertificateTypeLabel,
-  getCredentialStatusBadgeClassName,
   getCredentialStatusLabel,
 } from '@/lib/certificateMeta';
+import { decodeEntities, isRenderableImage } from '@/lib/text';
+import { EASE_OUT } from '@/lib/motion';
 
 type CertificateModalProps = {
   open: boolean;
@@ -28,14 +27,15 @@ const overlayVariants = {
 };
 
 const modalVariants = {
-  hidden: { opacity: 0, y: 28, scale: 0.97 },
-  visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] } },
-  exit: { opacity: 0, y: 20, scale: 0.97, transition: { duration: 0.2 } },
+  hidden: { opacity: 0, y: 28 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.3, ease: EASE_OUT } },
+  exit: { opacity: 0, y: 20, transition: { duration: 0.2 } },
 };
 
 const CertificateModal: React.FC<CertificateModalProps> = ({ open, onClose, certificate }) => {
   const [mounted, setMounted] = useState(false);
   const resolvedStatus = deriveCredentialStatus(certificate);
+  const title = decodeEntities(certificate.title);
 
   useEffect(() => {
     setMounted(true);
@@ -83,27 +83,24 @@ const CertificateModal: React.FC<CertificateModalProps> = ({ open, onClose, cert
           {/* Modal */}
           <motion.div
             variants={modalVariants}
-            className="relative flex w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-zinc-900 sm:rounded-3xl"
+            className="relative flex w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
             style={{ maxHeight: 'min(92vh, 820px)' }}
             onClick={(e) => e.stopPropagation()}
           >
             {/* ── CERTIFICATE IMAGE (hero) ───────────────────────────── */}
-            <div className="relative w-full shrink-0 overflow-hidden bg-zinc-100 dark:bg-zinc-800" style={{ aspectRatio: '4/3' }}>
-              {certificate.image_url ? (
+            <div className="relative w-full shrink-0 overflow-hidden bg-zinc-100" style={{ aspectRatio: '4/3' }}>
+              {isRenderableImage(certificate.image_url) ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={certificate.image_url}
-                  alt={certificate.title}
+                  alt={title}
                   className="h-full w-full object-contain"
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center">
-                  <BadgeCheck className="h-24 w-24 text-zinc-300 dark:text-zinc-600" />
+                  <BadgeCheck className="h-24 w-24 text-zinc-300" aria-hidden />
                 </div>
               )}
-
-              {/* Top gradient band for close button legibility */}
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/30 to-transparent" />
 
               {/* Close */}
               <button
@@ -111,90 +108,92 @@ const CertificateModal: React.FC<CertificateModalProps> = ({ open, onClose, cert
                 aria-label="Close"
                 className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition hover:bg-black/60"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden />
               </button>
             </div>
 
             {/* ── SCROLLABLE BODY ───────────────────────────────────── */}
             <div className="flex-1 overflow-y-auto">
               {/* Header info */}
-              <div className="border-b border-zinc-100 px-6 py-5 dark:border-zinc-800">
-                <h2 className="text-lg font-bold leading-tight text-zinc-900 dark:text-white sm:text-xl">
-                  {certificate.title}
+              <div className="border-b border-zinc-100 px-6 py-5">
+                <h2 className="text-lg font-semibold leading-tight tracking-tight text-zinc-900 sm:text-xl">
+                  {title}
                 </h2>
                 {certificate.issuer && (
-                  <p className="mt-1 text-sm font-medium text-zinc-500 dark:text-zinc-400">
-                    Issued by <span className="text-zinc-700 dark:text-zinc-200">{certificate.issuer}</span>
+                  <p className="mt-1 text-sm font-medium text-zinc-500">
+                    Issued by {decodeEntities(certificate.issuer)}
                   </p>
                 )}
 
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Badge
-                    variant="outline"
-                    className={`rounded-full border ${getCertificateTypeBadgeClassName(certificate.certificate_type)}`}
-                  >
-                    {getCertificateTypeLabel(certificate.certificate_type, certificate.custom_type_label)}
-                  </Badge>
-                  <Badge
-                    variant="outline"
-                    className={`rounded-full border ${getCredentialStatusBadgeClassName(resolvedStatus)}`}
+                  {certificate.certificate_type ? (
+                    <span className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-600">
+                      {getCertificateTypeLabel(certificate.certificate_type, certificate.custom_type_label)}
+                    </span>
+                  ) : null}
+                  <span
+                    className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                      resolvedStatus === 'active'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-600'
+                    }`}
                   >
                     {getCredentialStatusLabel(resolvedStatus)}
-                  </Badge>
+                  </span>
                 </div>
 
                 {/* Meta chips */}
-                <div className="mt-3 flex flex-wrap gap-3">
+                <div className="mt-3 flex flex-wrap gap-2">
                   {certificate.issue_date && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                      <Calendar className="h-3.5 w-3.5" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-600">
+                      <Calendar className="h-3.5 w-3.5" aria-hidden />
                       {certificate.issue_date}
                     </span>
                   )}
                   {certificate.expiry_date && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                      <Calendar className="h-3.5 w-3.5" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-600">
+                      <Calendar className="h-3.5 w-3.5" aria-hidden />
                       Expires {certificate.expiry_date}
                     </span>
                   )}
                   {certificate.credential_id && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                      <Hash className="h-3.5 w-3.5" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-600">
+                      <Hash className="h-3.5 w-3.5" aria-hidden />
                       {certificate.credential_id}
                     </span>
                   )}
                   {certificate.level && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                      Level: {certificate.level}
+                    <span className="inline-flex items-center rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-600">
+                      Level: {decodeEntities(certificate.level)}
                     </span>
                   )}
                   {certificate.result && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                      Result: {certificate.result}
+                    <span className="inline-flex items-center rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-600">
+                      Result: {decodeEntities(certificate.result)}
                     </span>
                   )}
                 </div>
 
                 {(certificate.specialization || certificate.authority || certificate.region || certificate.learning_hours) && (
-                  <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-zinc-600 sm:grid-cols-2 dark:text-zinc-300">
+                  <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-zinc-600 sm:grid-cols-2">
                     {certificate.specialization ? (
                       <p>
-                        <span className="font-semibold">Specialization:</span> {certificate.specialization}
+                        <span className="font-semibold">Specialization:</span> {decodeEntities(certificate.specialization)}
                       </p>
                     ) : null}
                     {certificate.authority ? (
                       <p>
-                        <span className="font-semibold">Authority:</span> {certificate.authority}
+                        <span className="font-semibold">Authority:</span> {decodeEntities(certificate.authority)}
                       </p>
                     ) : null}
                     {certificate.region ? (
                       <p>
-                        <span className="font-semibold">Region:</span> {certificate.region}
+                        <span className="font-semibold">Region:</span> {decodeEntities(certificate.region)}
                       </p>
                     ) : null}
                     {certificate.learning_hours ? (
                       <p>
-                        <span className="font-semibold">Learning Hours:</span> {certificate.learning_hours}
+                        <span className="font-semibold">Learning hours:</span> {certificate.learning_hours}
                       </p>
                     ) : null}
                   </div>
@@ -205,31 +204,33 @@ const CertificateModal: React.FC<CertificateModalProps> = ({ open, onClose, cert
               <div className="space-y-4 px-6 py-5">
                 {certificate.description && (
                   <div>
-                    <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-zinc-400 dark:text-zinc-500">
+                    <h3 className="mb-2 text-sm font-semibold text-zinc-500">
                       About this credential
                     </h3>
-                    <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
-                      {certificate.description}
+                    <p className="text-sm leading-relaxed text-zinc-600">
+                      {decodeEntities(certificate.description)}
                     </p>
                   </div>
                 )}
 
                 {certificate.skills ? (
                   <div>
-                    <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-zinc-400 dark:text-zinc-500">
+                    <h3 className="mb-2 text-sm font-semibold text-zinc-500">
                       Skills
                     </h3>
-                    <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">{certificate.skills}</p>
+                    <p className="text-sm leading-relaxed text-zinc-600">
+                      {decodeEntities(certificate.skills)}
+                    </p>
                   </div>
                 ) : null}
 
                 {certificate.custom_details ? (
                   <div>
-                    <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-zinc-400 dark:text-zinc-500">
-                      Additional Details
+                    <h3 className="mb-2 text-sm font-semibold text-zinc-500">
+                      Additional details
                     </h3>
-                    <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
-                      {certificate.custom_details}
+                    <p className="text-sm leading-relaxed text-zinc-600">
+                      {decodeEntities(certificate.custom_details)}
                     </p>
                   </div>
                 ) : null}
@@ -239,21 +240,21 @@ const CertificateModal: React.FC<CertificateModalProps> = ({ open, onClose, cert
                     href={certificate.credential_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
+                    className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800"
                   >
-                    <BadgeCheck className="h-4 w-4" />
-                    Verify Credential
-                    <ArrowUpRight className="h-3.5 w-3.5" />
+                    <BadgeCheck className="h-4 w-4" aria-hidden />
+                    View credential
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
                   </a>
                 )}
               </div>
             </div>
 
             {/* Footer */}
-            <div className="shrink-0 border-t border-zinc-100 px-6 py-4 dark:border-zinc-800">
+            <div className="shrink-0 border-t border-zinc-100 px-6 py-4">
               <button
                 onClick={onClose}
-                className="w-full rounded-xl bg-zinc-100 px-6 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+                className="w-full rounded-lg bg-zinc-100 px-6 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-200"
               >
                 Close
               </button>

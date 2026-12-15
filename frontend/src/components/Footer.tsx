@@ -23,7 +23,7 @@ const Footer = () => {
       { label: 'Projects', href: '/#projects' },
       { label: 'Testimonials', href: '/#testimonials' },
       { label: 'Blog', href: '/blog' },
-      { label: 'Know more', href: '/more' },
+      { label: 'Credentials', href: '/credentials' },
       { label: 'Get in touch', href: '/#contact' },
     ],
     socials: [

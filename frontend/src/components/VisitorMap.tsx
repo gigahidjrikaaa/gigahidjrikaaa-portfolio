@@ -2,16 +2,17 @@
 
 import { useEffect, useState, useRef } from "react";
 import { motion, useInView } from "framer-motion";
-import { Globe, Users, Eye, Wifi, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import dynamic from "next/dynamic";
 import { apiService, AnalyticsStats } from "@/services/api";
+import { EASE_OUT } from "@/lib/motion";
 
 // Lazy-load Three.js globe — keeps it out of SSR and reduces initial bundle
 const Globe3D = dynamic(() => import("./Globe3D"), {
   ssr: false,
   loading: () => (
     <div className="flex h-full w-full items-center justify-center">
-      <div className="h-48 w-48 animate-pulse rounded-full bg-slate-800/60" />
+      <div className="h-48 w-48 animate-pulse rounded-full bg-zinc-200" />
     </div>
   ),
 });
@@ -41,45 +42,32 @@ const useCounter = (target: number, duration = 1200, enabled = true) => {
 };
 
 // ---------------------------------------------------------------------------
-// Micro stat pill
+// Quiet stat block: label above, plain number below
 // ---------------------------------------------------------------------------
 interface MicroStatProps {
-  icon: React.ReactNode;
   label: string;
   value: number | string;
   badge?: string;
-  accentColor?: string;
   animated?: boolean;
 }
 
-function MicroStat({ icon, label, value, badge, accentColor = "#e2e8f0", animated = false }: MicroStatProps) {
+function MicroStat({ label, value, badge, animated = false }: MicroStatProps) {
   const numeric = typeof value === "number" && animated;
-  const { value: animated_val, ref } = useCounter(numeric ? (value as number) : 0, 1200, animated);
+  const { value: animatedValue, ref } = useCounter(numeric ? (value as number) : 0, 1200, animated);
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 ">
-      <span className="text-zinc-400">{icon}</span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-medium uppercase tracking-widest text-zinc-500">{label}</p>
-        <span
-          ref={ref}
-          className="text-lg font-bold tabular-nums leading-tight"
-          style={{ color: accentColor }}
-        >
-          {numeric ? animated_val.toLocaleString() : value}
-        </span>
-      </div>
-      {badge && (
-        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-          {badge}
-        </span>
-      )}
+    <div>
+      <p className="text-xs font-medium text-zinc-500">{label}</p>
+      <p className="mt-1 flex items-baseline gap-2 text-2xl font-semibold tracking-tight text-zinc-900">
+        <span ref={ref}>{numeric ? animatedValue.toLocaleString() : value}</span>
+        {badge ? <span className="text-xs font-medium text-emerald-600">{badge}</span> : null}
+      </p>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Micro bar chart for regions
+// Region bars for the breakdown chart
 // ---------------------------------------------------------------------------
 interface RegionMicroChartProps {
   regions: AnalyticsStats['regions'];
@@ -92,17 +80,17 @@ function RegionMicroChart({ regions }: RegionMicroChartProps) {
     <div ref={ref} className="space-y-2.5">
       {regions.map(({ region, pct, color }, i) => (
         <div key={region} className="flex items-center gap-3">
-          <span className="w-[130px] truncate text-right text-[11px] text-zinc-400">{region}</span>
-          <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+          <span className="w-[130px] truncate text-left text-xs text-zinc-500">{region}</span>
+          <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-200">
             <motion.div
               className="absolute inset-y-0 left-0 rounded-full"
               style={{ backgroundColor: color }}
               initial={{ width: 0 }}
               animate={inView ? { width: `${pct}%` } : {}}
-              transition={{ duration: 1.1, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 1.1, delay: i * 0.08, ease: EASE_OUT }}
             />
           </div>
-          <span className="w-8 text-right text-[11px] tabular-nums text-zinc-500">{pct}%</span>
+          <span className="w-8 text-right text-xs tabular-nums text-zinc-900">{pct}%</span>
         </div>
       ))}
     </div>
@@ -140,7 +128,7 @@ const VisitorMap = () => {
         if (!cancelled) setStats(data);
       })
       .catch(() => {
-        // Decorative section: silently keep the placeholder state on failure.
+        // Decorative section: silently keep the empty state on failure.
       });
     return () => {
       cancelled = true;
@@ -151,23 +139,21 @@ const VisitorMap = () => {
     <section
       id="global-presence"
       ref={sectionRef}
-      className="relative overflow-hidden bg-zinc-950 py-24 md:py-32"
+      className="bg-white py-24 md:py-32"
     >
-      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section header */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={inView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          className="mb-16 max-w-2xl"
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5, ease: EASE_OUT }}
+          className="mb-14 max-w-2xl md:mb-20"
         >
-          <span className="text-xs font-semibold uppercase tracking-[0.25em] text-zinc-400">
-            Global Footprint
-          </span>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl">
+          <h2 className="text-3xl md:text-5xl font-semibold tracking-tight text-zinc-900">
             Visitors from around the world
           </h2>
-          <p className="mt-4 text-zinc-400 leading-relaxed">
+          <p className="mt-4 max-w-[60ch] text-zinc-600 leading-relaxed">
             Read by engineers, founders, and hiring teams across every continent.
           </p>
         </motion.div>
@@ -177,95 +163,80 @@ const VisitorMap = () => {
 
           {/* ── Globe ────────────────────────────────────────────────────── */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.94 }}
-            animate={inView ? { opacity: 1, scale: 1 } : {}}
-            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6, ease: EASE_OUT }}
             className="relative flex justify-center"
           >
-            <div className="relative h-[560px] w-full max-w-[560px] sm:h-[680px] sm:max-w-[680px]">
+            <div className="relative h-[420px] w-full max-w-[560px] sm:h-[560px] sm:max-w-[680px]">
               {/* Mount the Three.js globe only once the section is approached —
                   defers the WebGL context, three.js chunk, and earth texture download */}
               {inView && <Globe3D className="h-full w-full" />}
             </div>
-
-
           </motion.div>
 
           {/* ── Stats panel ──────────────────────────────────────────────── */}
           <motion.div
-            initial={{ opacity: 0, x: 24 }}
-            animate={inView ? { opacity: 1, x: 0 } : {}}
-            transition={{ duration: 0.7, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="flex flex-col gap-6"
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5, delay: 0.1, ease: EASE_OUT }}
+            className="flex flex-col gap-8"
           >
-            {/* Micro stat pills (2×2 grid) */}
-            <div className="grid grid-cols-2 gap-3">
+            {/* Stats (2x2) */}
+            <div className="grid grid-cols-2 gap-x-6 gap-y-6">
               <MicroStat
-                icon={<Eye className="h-4 w-4" />}
                 label="Today"
                 value={stats?.today ?? 0}
-                accentColor="#e2e8f0"
                 animated={inView && stats !== null}
               />
               <MicroStat
-                icon={<Users className="h-4 w-4" />}
                 label="Total"
                 value={stats?.total ?? 0}
-                accentColor="#e2e8f0"
                 animated={inView && stats !== null}
               />
               <MicroStat
-                icon={<Globe className="h-4 w-4" />}
                 label="Countries"
-                value={stats ? `${stats.countries_count}+` : "—"}
-                accentColor="#e2e8f0"
+                value={stats ? `${stats.countries_count}+` : ""}
               />
               <MicroStat
-                icon={<Wifi className="h-4 w-4" />}
                 label="Online now"
                 value={stats?.online_now ?? 0}
-                badge="LIVE"
-                accentColor="#34d399"
+                badge="Live"
                 animated={inView && stats !== null}
               />
             </div>
 
-            {/* 7-day sparkline card */}
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-5 ">
-              <div className="mb-3 flex items-center justify-between">
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
-                  7-Day Trend
-                </p>
-              </div>
+            {/* 7-day trend */}
+            <div>
+              <p className="text-xs font-medium text-zinc-500">7-day trend</p>
               {(() => {
                 const sparkValues = stats?.sparkline ?? [0, 0, 0, 0, 0, 0, 0];
                 const maxVal = Math.max(...sparkValues, 1);
                 return (
-                  <div className="flex items-end justify-between gap-1">
+                  <div className="mt-3 flex items-end justify-between gap-1">
                     {sparkValues.map((v, i) => {
                       const pct = (v / maxVal) * 100;
                       return (
                         <motion.div
                           key={i}
-                          className="flex-1 rounded-sm"
+                          className={`flex-1 rounded-sm ${i === sparkValues.length - 1 ? "bg-zinc-900" : "bg-zinc-200"}`}
                           style={{
                             height: `${pct * 0.48}px`,
-                            background: i === sparkValues.length - 1
-                              ? "linear-gradient(to top, #e4e4e7, #ffffff)"
-                              : "rgba(255,255,255,0.15)",
                             minHeight: 4,
                             maxHeight: 48,
                           }}
                           initial={{ scaleY: 0, originY: 1 }}
                           animate={inView ? { scaleY: 1 } : {}}
-                          transition={{ duration: 0.6, delay: 0.4 + i * 0.06, ease: [0.22, 1, 0.36, 1] }}
+                          transition={{ duration: 0.6, delay: 0.2 + i * 0.06, ease: EASE_OUT }}
                         />
                       );
                     })}
                   </div>
                 );
               })()}
-              <div className="mt-3 flex justify-between text-[10px] text-zinc-600">
+              <div className="mt-2 flex justify-between text-xs text-zinc-400">
                 {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
                   <span key={d}>{d}</span>
                 ))}
@@ -273,25 +244,23 @@ const VisitorMap = () => {
             </div>
 
             {/* Region breakdown */}
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-5 ">
-              <p className="mb-4 text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
-                By Region
-              </p>
-              <RegionMicroChart regions={stats?.regions ?? []} />
+            <div>
+              <p className="text-xs font-medium text-zinc-500">By region</p>
+              <div className="mt-3">
+                <RegionMicroChart regions={stats?.regions ?? []} />
+              </div>
             </div>
 
             {/* Origin tags */}
             <div>
-              <p className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
-                Prominent origins
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+              <p className="text-xs font-medium text-zinc-500">Prominent origins</p>
+              <div className="mt-3 flex flex-wrap gap-2">
                 {(stats?.top_cities.map(c => c.label) ?? []).map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex cursor-default items-center gap-1 rounded-full border border-white/8 bg-white/5 px-3 py-1 text-[11px] font-medium text-zinc-400"
+                    className="inline-flex cursor-default items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-600"
                   >
-                    <MapPin className="h-2.5 w-2.5 text-zinc-500" />
+                    <MapPin className="h-3 w-3 text-zinc-400" aria-hidden />
                     {tag}
                   </span>
                 ))}
@@ -305,4 +274,3 @@ const VisitorMap = () => {
 };
 
 export default VisitorMap;
-

@@ -44,7 +44,7 @@ Use authentic visuals (real project/product imagery and personal assets) over ge
 ### Color System
 - **Core: black & white only** (Tailwind `zinc` scale), light-first. **Light-only since the Oct 2026 redesign** — the dark-mode ThemeToggle was removed; `.dark` tokens remain in globals.css but nothing activates them.
 - **Emerald `#10B981`** — the single functional accent: "available for work" pulse, success/live states, admin badges. Use for status, never for decoration.
-- **Sky `#0EA5E9`–`#38BDF8`** — reserved for the always-dark "Global Presence" section (`#0a0f1e` background) and the globe; signals technology/global reach.
+- **Sky `#0EA5E9`–`#38BDF8`** — reserved for the globe and its sky-blue marker dots on `/credentials` (that section is light zinc like the rest since the Dec 2026 credentials rename); signals technology/global reach.
 - Neutrals and one dark section provide contrast; hierarchy comes from typography, spacing, and grayscale — not added hues.
 
 ### Visual Motifs
@@ -52,7 +52,7 @@ Use authentic visuals (real project/product imagery and personal assets) over ge
 - **Status indicators are calm**: real state is said in plain emerald text ("Available for work", "Current", "Active"). No dots by default, and no pulsing/`animate-ping` glows.
 - **No neon**: no cyan/pink gradients, glass cards with neon rings, animated corner brackets, or glow shadows.
 - **Decorative geometry removed (Dec 2026):** `CodeBrackets`, `GridPattern`, `FloatingShapes`, `BackgroundBlob`, `OrbitalRings` and the `decorations/sections/*Graphic` files were deleted. Do not reintroduce background decorations.
-- **Orbital/global imagery**: the Three.js globe on `/more` ties back to the earlier orbit concept (globe dots/arcs are the one sanctioned animated-dot context).
+- **Orbital/global imagery**: the Three.js globe on `/credentials` (the former `/more` page) ties back to the earlier orbit concept (globe dots/arcs are the one sanctioned animated-dot context).
 
 ### Motion
 - Framer Motion throughout; entrance reveals (0.6–1.1s, expo-out easing) and spring-based hover micro-interactions.

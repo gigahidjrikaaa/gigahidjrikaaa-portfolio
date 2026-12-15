@@ -2,62 +2,57 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { X, ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
 import { apiService, StoryResponse } from "@/services/api";
 import { useApiData } from "@/hooks/useApiData";
+import { EASE_OUT } from "@/lib/motion";
+import { decodeEntities, isRenderableImage } from "@/lib/text";
 
 // Duration each story auto-advances (ms)
 const STORY_DURATION = 5000;
 
 // ---------------------------------------------------------------------------
-// Story bubble — circular avatar with gradient ring for featured items
+// Story tile — quiet media thumbnail, no ring or card chrome
 // ---------------------------------------------------------------------------
-interface StoryBubbleProps {
+interface StoryTileProps {
   story: StoryResponse;
   onClick: () => void;
-  delay: number;
 }
 
-const StoryBubble = ({ story, onClick, delay }: StoryBubbleProps) => (
-  <motion.button
-    initial={{ opacity: 0, scale: 0.85 }}
-    whileInView={{ opacity: 1, scale: 1 }}
-    viewport={{ once: true }}
-    transition={{ duration: 0.4, delay, ease: [0.22, 1, 0.36, 1] }}
-    whileHover={{ scale: 1.06 }}
-    whileTap={{ scale: 0.96 }}
-    onClick={onClick}
-    className="flex flex-shrink-0 flex-col items-center gap-2"
-    aria-label={story.title || "View story"}
-  >
-    {/* Ring wrapper — featured stories get the solid ring */}
-    <div
-      className={`rounded-full p-[3px] ${
-        story.is_featured
-          ? "bg-zinc-900"
-          : "bg-zinc-200"
-      }`}
+const StoryTile = ({ story, onClick }: StoryTileProps) => {
+  const title = decodeEntities(story.title);
+  const hasImage = isRenderableImage(story.thumbnail_url) || isRenderableImage(story.image_url);
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex-shrink-0 text-left"
+      aria-label={title || "View story"}
     >
-      <div className="relative h-20 w-20 overflow-hidden rounded-full border-2 border-white bg-gray-100">
-        {(story.thumbnail_url || story.image_url) && (
+      {hasImage ? (
+        <span className="relative block h-32 w-32 overflow-hidden rounded-2xl bg-zinc-100">
           <Image
             src={story.thumbnail_url || story.image_url}
-            alt={story.title || "Story"}
+            alt={title || "Story"}
             fill
-            sizes="80px"
+            sizes="128px"
             className="object-cover"
           />
-        )}
-      </div>
-    </div>
+        </span>
+      ) : (
+        <span className="flex h-32 w-32 items-center rounded-2xl bg-zinc-100 px-3 text-sm font-medium text-zinc-500">
+          {title || "Story"}
+        </span>
+      )}
 
-    {/* Label */}
-    <span className="w-20 truncate text-center text-xs font-medium text-gray-600">
-      {story.title || "Moment"}
-    </span>
-  </motion.button>
-);
+      <span className="mt-2 block w-32 truncate text-xs font-medium text-zinc-600">
+        {title || "Moment"}
+      </span>
+    </button>
+  );
+};
 
 // ---------------------------------------------------------------------------
 // Story modal with top progress bars
@@ -116,6 +111,8 @@ const StoryModal = ({ stories, startIndex, onClose }: StoryModalProps) => {
 
   if (!story) return null;
 
+  const hasImage = isRenderableImage(story.image_url);
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -129,7 +126,7 @@ const StoryModal = ({ stories, startIndex, onClose }: StoryModalProps) => {
         className="absolute right-5 top-5 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-sm transition hover:bg-white/20"
         aria-label="Close"
       >
-        <X className="h-5 w-5" />
+        <X className="h-5 w-5" aria-hidden />
       </button>
 
       {/* Prev / Next tap zones */}
@@ -138,24 +135,24 @@ const StoryModal = ({ stories, startIndex, onClose }: StoryModalProps) => {
         className="absolute left-4 top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-sm transition hover:bg-white/20"
         aria-label="Previous story"
       >
-        <ChevronLeft className="h-6 w-6" />
+        <ChevronLeft className="h-6 w-6" aria-hidden />
       </button>
       <button
         onClick={() => goTo(currentIndex + 1)}
         className="absolute right-4 top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-sm transition hover:bg-white/20"
         aria-label="Next story"
       >
-        <ChevronRight className="h-6 w-6" />
+        <ChevronRight className="h-6 w-6" aria-hidden />
       </button>
 
-      {/* Card */}
+      {/* Media viewer */}
       <motion.div
         key={currentIndex}
-        initial={{ scale: 0.96, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.96, opacity: 0 }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
         transition={{ duration: 0.22 }}
-        className="relative mx-4 w-full max-w-sm overflow-hidden rounded-3xl bg-gray-900"
+        className="relative mx-4 w-full max-w-sm overflow-hidden rounded-2xl bg-zinc-900"
         style={{ maxHeight: "85vh", aspectRatio: "9/16" }}
       >
         {/* Progress bars */}
@@ -176,33 +173,36 @@ const StoryModal = ({ stories, startIndex, onClose }: StoryModalProps) => {
         </div>
 
         {/* Image */}
-        <Image
-          src={story.image_url}
-          alt={story.title || "Story"}
-          fill
-          sizes="(max-width: 640px) 100vw, 400px"
-          className="object-cover"
-          priority
-        />
+        {hasImage ? (
+          <Image
+            src={story.image_url}
+            alt={decodeEntities(story.title) || "Story"}
+            fill
+            sizes="(max-width: 640px) 100vw, 400px"
+            className="object-cover"
+            priority
+          />
+        ) : null}
 
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/30" />
+        {/* Legibility overlay (only when the image is shown) */}
+        {hasImage ? (
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/30" />
+        ) : null}
 
         {/* Content */}
         <div className="absolute bottom-0 left-0 right-0 p-6">
           {story.is_featured && (
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
-              <Sparkles className="h-3 w-3" />
-              Featured Moment
-            </div>
+            <p className="mb-2 text-sm font-medium text-white/80">Featured</p>
           )}
           {story.title && (
             <h3 className="mb-1 text-xl font-bold leading-snug text-white">
-              {story.title}
+              {decodeEntities(story.title)}
             </h3>
           )}
           {story.caption && (
-            <p className="text-sm leading-relaxed text-white/80">{story.caption}</p>
+            <p className="text-sm leading-relaxed text-white/80">
+              {decodeEntities(story.caption)}
+            </p>
           )}
         </div>
       </motion.div>
@@ -223,39 +223,42 @@ const Stories = () => {
   if (loading || stories.length === 0) return null;
 
   return (
-    <section id="stories" className="relative overflow-hidden bg-white py-24 md:py-32">
-      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="stories" className="bg-zinc-50 py-24 md:py-32">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5, ease: EASE_OUT }}
           className="mb-12 max-w-2xl"
         >
-          <span className="text-xs font-semibold uppercase tracking-[0.25em] text-zinc-500">
-            Behind the Scenes
-          </span>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-zinc-900 sm:text-4xl lg:text-5xl">
-            Moments &amp; stories
+          <h2 className="text-3xl md:text-5xl font-semibold tracking-tight text-zinc-900">
+            Stories
           </h2>
-          <p className="mt-4 text-zinc-600 leading-relaxed">
+          <p className="mt-4 max-w-[60ch] text-zinc-600 leading-relaxed">
             A glimpse into my workspace, late-night builds, and the people who make
             the journey worth it.
           </p>
         </motion.div>
 
-        {/* Story bubbles horizontal strip */}
-        <div className="flex justify-center gap-6 overflow-x-auto pb-4">
+        {/* Quiet media strip; the list mounts after the fetch resolves, so it
+            carries its own scroll reveal instead of relying on the header's. */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5, ease: EASE_OUT }}
+          className="flex gap-5 overflow-x-auto pb-2"
+        >
           {stories.map((story, index) => (
-            <StoryBubble
+            <StoryTile
               key={story.id}
               story={story}
-              delay={index * 0.06}
               onClick={() => setModalStartIndex(index)}
             />
           ))}
-        </div>
+        </motion.div>
       </div>
 
       {/* Fullscreen modal */}

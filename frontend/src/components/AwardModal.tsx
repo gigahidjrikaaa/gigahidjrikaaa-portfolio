@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { X, Trophy, Building2, Calendar, ArrowUpRight } from 'lucide-react';
+import { decodeEntities, isRenderableImage } from '@/lib/text';
 
 type Award = {
   id: number;
@@ -24,9 +25,9 @@ type AwardModalProps = {
 };
 
 const modalVariants = {
-  hidden: { opacity: 0, scale: 0.95, y: 20 },
-  visible: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] } },
-  exit: { opacity: 0, scale: 0.95, y: 20, transition: { duration: 0.2 } },
+  hidden: { opacity: 0, y: 20 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] } },
+  exit: { opacity: 0, y: 20, transition: { duration: 0.2 } },
 };
 
 const overlayVariants = {
@@ -65,6 +66,8 @@ const AwardModal: React.FC<AwardModalProps> = ({ open, onClose, award }) => {
 
   if (!mounted) return null;
 
+  const title = decodeEntities(award.title);
+
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -84,46 +87,46 @@ const AwardModal: React.FC<AwardModalProps> = ({ open, onClose, award }) => {
           {/* Modal */}
           <motion.div
             variants={modalVariants}
-            className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl"
+            className="relative w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close button */}
             <button
               onClick={onClose}
-              className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-900"
+              className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-zinc-100 text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900"
               aria-label="Close modal"
             >
-              <X className="h-5 w-5" />
+              <X className="h-5 w-5" aria-hidden />
             </button>
 
             {/* Header */}
-            <div className="relative bg-white px-6 sm:px-8 py-5 sm:py-6 text-gray-900 border-b border-gray-100">
-              <div className="flex flex-col sm:flex-row items-start gap-5">
-                <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-2xl border border-gray-200 bg-gray-50">
-                  {award.image_url ? (
+            <div className="relative bg-white px-6 py-5 text-zinc-900 sm:px-8 sm:py-6">
+              <div className="flex flex-col items-start gap-5 sm:flex-row">
+                <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-2xl border border-zinc-200 bg-zinc-50">
+                  {isRenderableImage(award.image_url) ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={award.image_url}
-                      alt={award.title}
+                      alt={title}
                       className="h-10 w-10 object-contain"
                     />
                   ) : (
-                    <Trophy className="h-8 w-8 text-zinc-600" />
+                    <Trophy className="h-8 w-8 text-zinc-400" aria-hidden />
                   )}
                 </div>
 
                 <div className="flex-1">
-                  <h2 className="text-xl sm:text-2xl font-bold">{award.title}</h2>
-                  <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-gray-500">
+                  <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h2>
+                  <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-zinc-500">
                     {award.issuer && (
                       <span className="flex items-center gap-2">
-                        <Building2 className="h-4 w-4" />
-                        {award.issuer}
+                        <Building2 className="h-4 w-4" aria-hidden />
+                        {decodeEntities(award.issuer)}
                       </span>
                     )}
                     {award.award_date && (
                       <span className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4" />
+                        <Calendar className="h-4 w-4" aria-hidden />
                         {award.award_date}
                       </span>
                     )}
@@ -133,13 +136,15 @@ const AwardModal: React.FC<AwardModalProps> = ({ open, onClose, award }) => {
             </div>
 
             {/* Content */}
-            <div className="px-6 sm:px-8 py-6">
+            <div className="px-6 py-6 sm:px-8">
               {award.description && (
-                <div className="rounded-2xl bg-gray-50 p-6">
-                  <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">
-                    About This Achievement
+                <div className="rounded-2xl bg-zinc-50 p-6">
+                  <h3 className="mb-3 text-sm font-semibold text-zinc-500">
+                    About this achievement
                   </h3>
-                  <p className="text-gray-600 leading-relaxed">{award.description}</p>
+                  <p className="leading-relaxed text-zinc-600">
+                    {decodeEntities(award.description)}
+                  </p>
                 </div>
               )}
 
@@ -149,20 +154,20 @@ const AwardModal: React.FC<AwardModalProps> = ({ open, onClose, award }) => {
                     href={award.credential_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-gray-800"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-zinc-800"
                   >
-                    View Credential
-                    <ArrowUpRight className="h-4 w-4" />
+                    View credential
+                    <ArrowUpRight className="h-4 w-4" aria-hidden />
                   </a>
                 </div>
               )}
             </div>
 
             {/* Footer */}
-            <div className="border-t border-gray-100 px-6 sm:px-8 py-4">
+            <div className="px-6 pb-6 sm:px-8">
               <button
                 onClick={onClose}
-                className="w-full rounded-xl bg-gray-900 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-gray-800"
+                className="w-full rounded-lg bg-zinc-100 px-6 py-3 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-200"
               >
                 Close
               </button>

@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform, type Variants } from 'framer-motion';
 import Image from 'next/image';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { apiService } from '@/services/api';
@@ -46,6 +46,8 @@ interface ProjectsProps {
 
 type ProjectImage = NonNullable<ProjectItem['images']>[number];
 
+const EASE = [0.22, 1, 0.36, 1] as const;
+
 /**
  * A URL is only shown as media when it points at a real asset. Placeholder
  * paths, data URLs and empty values render as a text-led row instead.
@@ -85,26 +87,155 @@ function teamLabel(teamSize: number): string {
   return `${teamSize} people`;
 }
 
+// The API can return entities ("&amp;"); they must not reach the page as text.
+function decodeEntities(raw: string): string {
+  return raw
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&nbsp;/g, ' ');
+}
+
+/**
+ * Case study text arrives as pasted notes: HTML entities, leftover "[cite: 12]"
+ * citation markers and "1." / bullet list prefixes. Split it into clean lines.
+ */
+function textLines(raw?: string | null): string[] {
+  if (!raw) return [];
+  return decodeEntities(raw)
+    .replace(/\s*\[cite:\s*\d+\]/gi, '')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:\d+[.)]|[-*•])\s+/, '').replace(/\s+/g, ' ').trim())
+    .filter((line) => line.length > 0);
+}
+
 function RowLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-4 transition-colors hover:decoration-zinc-900"
+      className="group/link inline-flex items-center gap-1 font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-4 transition-colors hover:decoration-zinc-900"
     >
       {children}
-      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+      <ArrowUpRight
+        className="h-3.5 w-3.5 transition-transform duration-300 ease-out group-hover/link:-translate-y-0.5 group-hover/link:translate-x-0.5"
+        aria-hidden
+      />
     </a>
   );
 }
 
-function CaseBlock({ title, body }: { title: string; body?: string }) {
-  if (!body || !body.trim()) return null;
+/** Each word rises out of its own mask, left to right. */
+function MaskedTitle({ text, className }: { text: string; className?: string }) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <h3 className={cn('font-semibold tracking-tight text-zinc-900', className)}>
+      {/* A real space sits between the masks so copied and read text keeps it. */}
+      {text.split(/\s+/).map((word, i) => (
+        <span key={`${word}-${i}`} className="contents">
+        <span
+          className="inline-block overflow-hidden pb-[0.14em] -mb-[0.14em] align-bottom"
+        >
+          <motion.span
+            className="inline-block"
+            initial={{ y: '110%' }}
+            whileInView={{ y: '0%' }}
+            viewport={{ once: true }}
+            transition={{
+              duration: reduceMotion ? 0 : 0.7,
+              delay: reduceMotion ? 0 : 0.05 + i * 0.06,
+              ease: EASE,
+            }}
+          >
+            {word}
+          </motion.span>
+        </span>{' '}
+        </span>
+      ))}
+    </h3>
+  );
+}
+
+const fadeUp: Variants = {
+  hidden: { opacity: 0, y: 16 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: EASE } },
+};
+
+const rowVariants: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.07, delayChildren: 0.05 } },
+};
+
+const ruleVariants: Variants = {
+  hidden: { scaleX: 0 },
+  show: { scaleX: 1, transition: { duration: 0.9, ease: EASE } },
+};
+
+/**
+ * Image that is uncovered by a panel sliding away, then drifts slightly
+ * slower than the page while it passes through the viewport.
+ */
+function CaseMedia({ src, alt }: { src: string; alt: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
+  // The image is 12% taller than its frame, so a 6% drift never shows a gap.
+  const y = useTransform(scrollYProgress, [0, 1], ['-6%', '6%']);
+  return (
+    <div
+      ref={ref}
+      className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100"
+    >
+      <motion.div
+        className="absolute inset-x-0 -top-[6%] -bottom-[6%]"
+        style={{ y }}
+        variants={{
+          hidden: { scale: 1.06, opacity: 0.5 },
+          show: { scale: 1, opacity: 1, transition: { duration: 1, ease: EASE } },
+        }}
+      >
+        <Image src={src} alt={alt} fill sizes="(max-width: 1024px) 100vw, 58vw" className="object-cover" />
+      </motion.div>
+      <motion.span
+        aria-hidden
+        className="absolute inset-0 z-10 origin-top bg-zinc-100"
+        variants={{
+          hidden: { scaleY: 1 },
+          show: { scaleY: 0, transition: { duration: 0.9, ease: EASE, delay: 0.15 } },
+        }}
+      />
+    </div>
+  );
+}
+
+function StatusPill({ active }: { active?: boolean }) {
+  if (!active) return null;
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
+      Active
+    </span>
+  );
+}
+
+function CaseBlock({ title, lines }: { title: string; lines: string[] }) {
+  if (lines.length === 0) return null;
   return (
     <div>
       <h4 className="text-sm font-semibold text-zinc-900">{title}</h4>
-      <p className="mt-1.5 max-w-[65ch] text-sm leading-relaxed text-zinc-600">{body}</p>
+      {lines.length > 1 ? (
+        <ul className="mt-2 space-y-2 text-sm leading-relaxed text-zinc-600">
+          {lines.map((line, i) => (
+            <li key={i} className="border-l border-zinc-200 pl-3">
+              {line}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 max-w-[65ch] text-sm leading-relaxed text-zinc-600">{lines[0]}</p>
+      )}
     </div>
   );
 }
@@ -124,13 +255,18 @@ function FilterChip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'rounded-full px-4 py-1.5 text-sm font-medium transition-colors',
-        active
-          ? 'bg-zinc-900 text-white hover:bg-zinc-800'
-          : 'border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900'
+        'relative rounded-full px-4 py-1.5 text-sm font-medium transition-colors',
+        active ? 'text-white' : 'border border-zinc-200 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900'
       )}
     >
-      {children}
+      {active ? (
+        <motion.span
+          layoutId="project-filter-pill"
+          className="absolute inset-0 rounded-full bg-zinc-900"
+          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+        />
+      ) : null}
+      <span className="relative">{children}</span>
     </button>
   );
 }
@@ -138,29 +274,20 @@ function FilterChip({
 function ProjectsSkeleton() {
   return (
     <div className="divide-y divide-zinc-200 border-y border-zinc-200" aria-hidden="true">
-      {[0, 1].map((row) => {
-        const mediaOnLeft = row % 2 === 0;
-        return (
-          <div
-            key={row}
-            className="grid grid-cols-1 gap-8 py-10 md:grid-cols-5 md:gap-10 lg:gap-14"
-          >
-            <div
-              className={cn(
-                'aspect-[16/10] animate-pulse rounded-2xl bg-zinc-100 md:col-span-3',
-                mediaOnLeft ? '' : 'md:order-2'
-              )}
-            />
-            <div className={cn('w-full space-y-4 py-1 md:col-span-2', mediaOnLeft ? '' : 'md:order-1')}>
-              <div className="h-3 w-16 animate-pulse rounded bg-zinc-100" />
-              <div className="h-7 w-3/4 animate-pulse rounded bg-zinc-100" />
-              <div className="h-4 w-full max-w-[36ch] animate-pulse rounded bg-zinc-100" />
-              <div className="h-4 w-1/2 animate-pulse rounded bg-zinc-100" />
-              <div className="h-4 w-24 animate-pulse rounded bg-zinc-100" />
-            </div>
+      {[0, 1].map((row) => (
+        <div key={row} className="grid grid-cols-1 gap-8 py-12 lg:grid-cols-12 lg:gap-10">
+          <div className="space-y-4 lg:col-span-7">
+            <div className="h-6 w-20 animate-pulse rounded-full bg-zinc-100" />
+            <div className="h-10 w-3/4 animate-pulse rounded bg-zinc-100 md:h-14" />
+            <div className="h-4 w-full max-w-[36ch] animate-pulse rounded bg-zinc-100" />
           </div>
-        );
-      })}
+          <div className="space-y-3 lg:col-span-4 lg:col-start-9">
+            <div className="h-4 w-24 animate-pulse rounded bg-zinc-100" />
+            <div className="h-4 w-16 animate-pulse rounded bg-zinc-100" />
+            <div className="h-4 w-40 animate-pulse rounded bg-zinc-100" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -174,75 +301,92 @@ interface ProjectRowProps {
 }
 
 function ProjectRow({ project, index, caseOpen, onToggleCase, onOpenDetails }: ProjectRowProps) {
+  const reduceMotion = useReducedMotion();
   const mainImageUrl = getMainImageUrl(project);
   const extraImages = getExtraImages(project, mainImageUrl);
   const showCaseToggle = hasCaseStudyContent(project);
-  const mediaOnLeft = index % 2 === 0;
   const panelId = `project-case-panel-${project.id}`;
+  const description = textLines(project.description);
+  const tech = (project.tech_stack ?? []).map((item) => item.trim()).filter(Boolean).slice(0, 8);
+  const role = (project.role ?? '').trim();
+
+  // Without an image the title carries the whole row, so it is set larger.
+  const titleClass = mainImageUrl ? 'text-3xl md:text-5xl' : 'text-4xl md:text-6xl';
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-      className="py-10 md:py-14"
+      variants={rowVariants}
+      initial="hidden"
+      whileInView="show"
+      viewport={{ once: true, amount: 0.15 }}
+      className="relative"
     >
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-5 md:gap-10 lg:gap-14">
-        {mainImageUrl ? (
-          <div className={cn('md:col-span-3', mediaOnLeft ? '' : 'md:order-2')}>
-            <div className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
-              <Image
-                src={mainImageUrl}
-                alt={`${project.title} interface`}
-                fill
-                sizes="(max-width: 768px) 100vw, 60vw"
-                className="object-cover"
-              />
-            </div>
-          </div>
-        ) : null}
+      {index > 0 ? (
+        <motion.span
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-px origin-left bg-zinc-200"
+          variants={ruleVariants}
+        />
+      ) : null}
 
-        <div
-          className={cn(
-            mainImageUrl ? 'md:col-span-2' : 'md:col-span-5',
-            mainImageUrl && !mediaOnLeft ? 'md:order-1' : ''
-          )}
-        >
-          {project.is_active && (
-            <p className="text-sm font-medium text-emerald-600">Active</p>
-          )}
-          <h3
-            className={cn(
-              // Without an image the title carries the row, so it is set larger.
-              mainImageUrl ? 'text-2xl font-semibold tracking-tight text-zinc-900 md:text-3xl' : 'text-3xl font-semibold tracking-tight text-zinc-900 md:text-5xl',
-              project.is_active && 'mt-1.5'
-            )}
-          >
-            {project.title}
-          </h3>
-          {project.tagline && project.tagline.trim() ? (
-            <p className="mt-3 max-w-[60ch] text-base leading-relaxed text-zinc-600">
-              {project.tagline}
-            </p>
+      <div className="grid grid-cols-1 gap-8 py-12 md:py-16 lg:grid-cols-12 lg:gap-10">
+        <div className="lg:col-span-7">
+          {mainImageUrl ? (
+            <motion.div variants={fadeUp} className="mb-8">
+              <CaseMedia src={mainImageUrl} alt={`${project.title} interface`} />
+            </motion.div>
           ) : null}
 
-          {(project.role.trim() || project.team_size > 0) && (
-            <dl className="mt-6 space-y-1.5 text-sm">
-              {project.role.trim() ? (
-                <div className="flex flex-wrap gap-x-2">
+          {(project.is_active || tech.length > 0) && (
+            <motion.div variants={fadeUp} className="mb-4 flex flex-wrap items-center gap-3">
+              <StatusPill active={project.is_active} />
+              {tech.length > 0 ? (
+                <ul className="flex flex-wrap gap-1.5">
+                  {tech.map((item) => (
+                    <li
+                      key={item}
+                      className="rounded-full border border-zinc-200 px-2.5 py-0.5 text-xs text-zinc-600"
+                    >
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </motion.div>
+          )}
+
+          <MaskedTitle text={project.title} className={cn(titleClass, 'max-w-[16ch]')} />
+
+          {project.tagline && project.tagline.trim() ? (
+            <motion.p
+              variants={fadeUp}
+              className="mt-4 max-w-[52ch] text-lg leading-relaxed text-zinc-600"
+            >
+              {project.tagline}
+            </motion.p>
+          ) : null}
+        </div>
+
+        <motion.div
+          variants={fadeUp}
+          className="flex flex-col items-start lg:col-span-4 lg:col-start-9 lg:pt-2"
+        >
+          {role || project.team_size > 0 ? (
+            <dl className="w-full border-t border-zinc-200 text-sm">
+              {role ? (
+                <div className="flex items-baseline justify-between gap-4 border-b border-zinc-200 py-2.5">
                   <dt className="text-zinc-500">Role</dt>
-                  <dd className="font-medium text-zinc-900">{project.role}</dd>
+                  <dd className="text-right font-medium text-zinc-900">{role}</dd>
                 </div>
               ) : null}
               {project.team_size > 0 ? (
-                <div className="flex flex-wrap gap-x-2">
+                <div className="flex items-baseline justify-between gap-4 border-b border-zinc-200 py-2.5">
                   <dt className="text-zinc-500">Team</dt>
-                  <dd className="font-medium text-zinc-900">{teamLabel(project.team_size)}</dd>
+                  <dd className="text-right font-medium text-zinc-900">{teamLabel(project.team_size)}</dd>
                 </div>
               ) : null}
             </dl>
-          )}
+          ) : null}
 
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             {project.live_url ? <RowLink href={project.live_url}>Live demo</RowLink> : null}
@@ -250,74 +394,111 @@ function ProjectRow({ project, index, caseOpen, onToggleCase, onOpenDetails }: P
             {project.case_study_url ? (
               <RowLink href={project.case_study_url}>Case study</RowLink>
             ) : null}
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={onOpenDetails}
-              className="inline-flex items-center gap-1 font-medium text-zinc-500 underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-zinc-900 hover:decoration-zinc-900"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/20"
             >
               View details
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
             </button>
-          </div>
-
-          {showCaseToggle ? (
-            <div className="mt-6">
+            {showCaseToggle ? (
               <button
                 type="button"
                 onClick={onToggleCase}
                 aria-expanded={caseOpen}
                 aria-controls={panelId}
-                className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-zinc-900 transition-colors hover:text-zinc-600"
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/20',
+                  caseOpen
+                    ? 'border-zinc-900 bg-zinc-900 text-white'
+                    : 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-400'
+                )}
               >
                 {caseOpen ? 'Hide the case study' : 'Read the case study'}
                 <ChevronDown
-                  className={cn('h-4 w-4 transition-transform', caseOpen && 'rotate-180')}
+                  className={cn('h-4 w-4 transition-transform duration-300', caseOpen && 'rotate-180')}
                   aria-hidden
                 />
               </button>
+            ) : null}
+          </div>
+        </motion.div>
+
+        {showCaseToggle ? (
+          <div className="lg:col-span-12">
+            <AnimatePresence initial={false}>
               {caseOpen ? (
                 <motion.div
+                  key="case"
                   id={panelId}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                  className="mt-5 space-y-5 border-t border-zinc-200 pt-5"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{
+                    height: 'auto',
+                    opacity: 1,
+                    transition: {
+                      height: { duration: reduceMotion ? 0 : 0.45, ease: EASE },
+                      opacity: { duration: reduceMotion ? 0 : 0.35, delay: 0.1 },
+                    },
+                  }}
+                  exit={{
+                    height: 0,
+                    opacity: 0,
+                    transition: {
+                      height: { duration: reduceMotion ? 0 : 0.35, ease: EASE },
+                      opacity: { duration: 0.15 },
+                    },
+                  }}
+                  className="overflow-hidden"
                 >
-                  {project.description && project.description.trim() ? (
-                    <p className="max-w-[65ch] text-sm leading-relaxed text-zinc-600">
-                      {project.description}
-                    </p>
-                  ) : null}
-                  <CaseBlock title="Problem" body={project.challenges} />
-                  <CaseBlock title="What I built" body={project.solutions} />
-                  <CaseBlock title="Result" body={project.impact} />
-                  {extraImages.length > 0 ? (
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                      {extraImages.map((image) => (
-                        <div
-                          key={image.id}
-                          className="relative aspect-[16/10] overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100"
-                        >
-                          <Image
-                            src={image.url}
-                            alt={
-                              image.caption && image.caption.trim()
-                                ? image.caption
-                                : `${project.title} additional view`
-                            }
-                            fill
-                            sizes="(max-width: 640px) 50vw, 30vw"
-                            className="object-cover"
-                          />
-                        </div>
-                      ))}
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      transition: { delay: reduceMotion ? 0 : 0.2, duration: 0.4, ease: EASE },
+                    }}
+                    className="border-t border-zinc-200 pt-8"
+                  >
+                    <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+                      <CaseBlock title="Overview" lines={description} />
+                      <CaseBlock title="Problem" lines={textLines(project.challenges)} />
+                      <CaseBlock title="What I built" lines={textLines(project.solutions)} />
                     </div>
-                  ) : null}
+                    <div className="mt-8 border-t border-zinc-200 pt-6">
+                      <CaseBlock title="Result" lines={textLines(project.impact)} />
+                    </div>
+                    {extraImages.length > 0 ? (
+                      <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        {extraImages.map((image) => (
+                          <div
+                            key={image.id}
+                            className="relative aspect-[16/10] overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100"
+                          >
+                            <Image
+                              src={image.url}
+                              alt={
+                                image.caption && image.caption.trim()
+                                  ? image.caption
+                                  : `${project.title} additional view`
+                              }
+                              fill
+                              sizes="(max-width: 640px) 50vw, 30vw"
+                              className="object-cover"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </motion.div>
                 </motion.div>
               ) : null}
-            </div>
-          ) : null}
-        </div>
+            </AnimatePresence>
+          </div>
+        ) : null}
       </div>
     </motion.article>
   );
@@ -372,7 +553,7 @@ const Projects = ({ initialProjects = null }: ProjectsProps) => {
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.5, ease: EASE }}
           className="mb-10 md:mb-14"
         >
           <h2 className="text-3xl font-semibold tracking-tight text-zinc-900 md:text-5xl">
@@ -410,7 +591,7 @@ const Projects = ({ initialProjects = null }: ProjectsProps) => {
               </div>
             ) : null}
 
-            <div className="divide-y divide-zinc-200 border-y border-zinc-200">
+            <div className="border-y border-zinc-200">
               {displayProjects.map((project, index) => (
                 <ProjectRow
                   key={project.id}
