@@ -305,7 +305,7 @@ function TypographicCover({ title }: { title: string }) {
   return (
     <div className="absolute inset-0 bg-zinc-50" aria-hidden>
       <svg
-        className="absolute inset-0 h-full w-full text-zinc-200"
+        className="absolute inset-0 h-full w-full text-zinc-200/60"
         viewBox="0 0 800 450"
         preserveAspectRatio="xMidYMid slice"
         focusable="false"

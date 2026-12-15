@@ -254,9 +254,9 @@ h1, h2, h3, h4, h5, h6 {
  * viewBox because of `transform-box: view-box`.
  */
 .sb {
-  opacity: 0.7;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent);
+  opacity: 0.35;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
 }
 
 .sb-anim {

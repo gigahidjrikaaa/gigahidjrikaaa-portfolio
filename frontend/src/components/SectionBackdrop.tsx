@@ -48,8 +48,8 @@ interface Move {
 const TRAVEL_FROM = '-160%';
 
 function a(move: Move, name = 'sb-move'): CSSProperties {
-  // Every loop runs 40% faster than the numbers written in each pattern.
-  const vars: Record<string, string> = { '--n': name, '--t': `${move.t * 0.6}s` };
+  // Every loop runs at the pace written in each pattern (slow on purpose).
+  const vars: Record<string, string> = { '--n': name, '--t': `${move.t}s` };
   if (move.dl !== undefined) vars['--dl'] = `${move.dl}s`;
   if (move.fx !== undefined) vars['--fx'] = move.fx;
   if (move.fy !== undefined) vars['--fy'] = move.fy;
@@ -61,7 +61,7 @@ function a(move: Move, name = 'sb-move'): CSSProperties {
 }
 
 const INK = { fill: 'none', stroke: 'currentColor', strokeWidth: 1 } as const;
-const ACCENT = 'text-emerald-400';
+const ACCENT = 'text-emerald-300';
 
 function Orbits() {
   const cx = 1080;
@@ -89,18 +89,18 @@ function Orbits() {
 }
 
 function Blueprint() {
-  const count = 34;
+  const count = 20;
   return (
     <>
-      <g className="sb-anim" style={a({ t: 46, fx: '-5%' })}>
+      <g className="sb-anim" style={a({ t: 46, fx: '-10%' })}>
         {Array.from({ length: count }, (_, i) => {
-          const x = i * 72 - 300;
+          const x = i * 144 - 300;
           return <line key={i} x1={x} y1={-80} x2={x + 430} y2={980} {...INK} />;
         })}
       </g>
-      <g className="sb-anim" style={a({ t: 64, fx: '-5%', dir: 'reverse' })}>
+      <g className="sb-anim" style={a({ t: 64, fx: '-10%', dir: 'reverse' })}>
         {Array.from({ length: count }, (_, i) => {
-          const x = i * 72 - 300;
+          const x = i * 144 - 300;
           return <line key={i} x1={x} y1={-80} x2={x - 430} y2={980} {...INK} />;
         })}
       </g>
@@ -216,13 +216,13 @@ function Ticks() {
   const count = 41;
   return (
     <>
-      <g className="sb-anim" style={a({ t: 9, fx: '-2.5%' })}>
+      <g className="sb-anim" style={a({ t: 16, fx: '-2.5%' })}>
         {Array.from({ length: count }, (_, i) => {
           const half = tickHeight(i) / 2;
           return <line key={i} x1={i * 36} y1={450 - half} x2={i * 36} y2={450 + half} {...INK} />;
         })}
       </g>
-      <g className="sb-anim opacity-50" style={a({ t: 13, fx: '-2.5%', dir: 'reverse' })}>
+      <g className="sb-anim opacity-40" style={a({ t: 22, fx: '-2.5%', dir: 'reverse' })}>
         {Array.from({ length: count }, (_, i) => {
           const half = tickHeight(i + 9) / 2;
           return <line key={i} x1={i * 36} y1={450 - half} x2={i * 36} y2={450 + half} {...INK} />;
@@ -254,24 +254,24 @@ function Dots() {
 }
 
 function Stripes() {
-  const count = 44;
+  const count = 28;
   return (
     <>
-      <g className="sb-anim" style={a({ t: 24, fx: '-5%' })}>
+      <g className="sb-anim" style={a({ t: 40, fx: '-10%' })}>
         {Array.from({ length: count }, (_, i) => (
           <line
             key={i}
-            x1={i * 72 - 900}
+            x1={i * 144 - 900}
             y1={-50}
-            x2={i * 72 + 100}
+            x2={i * 144 + 100}
             y2={950}
             {...INK}
             className={i === 23 ? ACCENT : undefined}
           />
         ))}
       </g>
-      <g className="sb-anim opacity-50" style={a({ t: 40, fx: '-5%', dir: 'reverse' })}>
-        {Array.from({ length: 24 }, (_, i) => (
+      <g className="sb-anim opacity-40" style={a({ t: 70, fx: '-10%', dir: 'reverse' })}>
+        {Array.from({ length: 16 }, (_, i) => (
           <line key={i} x1={i * 144 - 900} y1={950} x2={i * 144 + 100} y2={-50} {...INK} />
         ))}
       </g>
@@ -289,14 +289,14 @@ function Converge() {
   return (
     <>
       <g className="sb-anim" style={a({ t: 110 }, 'sb-rot')}>
-        {Array.from({ length: 30 }, (_, i) => {
-          const end = spoke(i * 12, 900);
+        {Array.from({ length: 18 }, (_, i) => {
+          const end = spoke(i * 20, 900);
           return <line key={i} x1={cx} y1={cy} x2={end.x2} y2={end.y2} {...INK} />;
         })}
       </g>
-      <g className="sb-anim" style={a({ t: 60, dir: 'reverse' }, 'sb-rot')}>
-        {Array.from({ length: 12 }, (_, i) => {
-          const end = spoke(15 + i * 30, 430);
+      <g className="sb-anim opacity-50" style={a({ t: 60, dir: 'reverse' }, 'sb-rot')}>
+        {Array.from({ length: 6 }, (_, i) => {
+          const end = spoke(15 + i * 60, 430);
           return <line key={i} x1={cx} y1={cy} x2={end.x2} y2={end.y2} {...INK} />;
         })}
         <circle cx={cx} cy={cy} r={250} {...INK} strokeDasharray="160 130" />
